@@ -21,6 +21,13 @@ function swell(a, r) {
   return o;
 }
 
+// from の点から、ok な点だけをたどって届く所
+function reach(from, ok) {
+  const seen = new Uint8Array(N), q = new Int32Array(N); let a = 0, b = 0; const go = i => { if (!seen[i] && ok(i)) { seen[i] = 1; q[b++] = i; } }; from.forEach(go);
+  while (a < b) { const i = q[a++], c = i % NX; if (c) go(i - 1); if (c < NX - 1) go(i + 1); if (i >= NX) go(i - NX); if (i < N - NX) go(i + NX); }
+  return { seen, list: q.subarray(0, b) };
+}
+
 class Tapped extends Wood { // 叩いて彫る木に共通の部分
   setup(seed, kind) {
     Object.assign(this, { seed, free: true, limit: 999, log: [], strokes: 0, flaking: [], cut: null, floor: true, stage: 1, stamp0: 0, decoy: [9, 9], gx: 0, gy: 0, size: C.tapSize, deep: C.tapDeep, H: F32(), S: F32(), L: F32(), D: F32(), px: F32(), py: F32(), fresh: F32(), rev: F32(), M: F32(), m: F32(), B: F32(), ink: F32(), ins: new Uint8Array(N), lock: new Uint8Array(N), dirty: [0, NY - 1], dirtyB: true, core: 1 });
@@ -71,6 +78,8 @@ export class Statue extends Tapped {
   constructor(seed, kind, o = {}) {
     super(seed, kind, true); this.setup(seed, this.kind); const b = this.form = body(seed, this.kind); this.face = b.head; this.gx = 0; this.gy = b.head.cy; const pt = new Uint8Array(N);
     for (let i = 0; i < N; i++) { const q = b.at(X(i), Y(i)); pt[i] = q.part; this.ins[i] = q.h >= 0 ? 1 : 0; this.lock[i] = q.head && !o.nata ? 1 : 0; this.S[i] = q.h < 0 ? MIDZ : MIDZ + q.h; }
+    for (let i = 0, seen = new Uint8Array(N); i < N; i++) if (!this.ins[i] && !seen[i]) { const l = reach([i], k => !this.ins[k]).list; for (const k of l) seen[k] = 1; if (l.length < 130) for (const k of l) { this.ins[k] = 1; this.S[k] = this.S[k - 1]; this.lock[k] = this.lock[k - 1]; pt[k] = pt[k - 1]; } } // 針の先ほどの穴は、ふさぐ
+    { const s = reach([this.ins.indexOf(1)], k => this.ins[k]).seen; for (let i = 0; i < N; i++) if (this.ins[i] && !s[i]) { this.ins[i] = this.lock[i] = 0; this.S[i] = MIDZ; } } // 像から離れた、小さな切れはしは置かない
     const solid = Float32Array.from(this.ins), wide = box(box(solid, 13), 7); this.m = box(solid, 1); this.ink = box(solid, 2); this.back = F32();
     for (let i = 0; i < N; i++) this.back[i] = MIDZ - 0.012 - 0.30 * sqrt(clamp((wide[i] - 0.40) / 0.5)) * (this.ins[i] ? 1 : 0) + 0.010 * (facet(X(i) * 9, Y(i) * 5) - 0.3);
     this.edge(); this.back = this.back.map((v, i, a) => a[this.near[i]]); this.foot = 0; for (let i = 0; i < N; i++) if (this.ins[i] && Y(i) < -1.05) this.foot = max(this.foot, abs(X(i)));
@@ -79,6 +88,7 @@ export class Statue extends Tapped {
       for (let i = 0; i < N; i++) this.back[i] += max(0, min(z[i], this.S[this.near[i]]) - 0.055 - this.back[i]) * smooth(0.2, 0.7, k[i]);
     }
     if (o.nata) { this.scoop = true; this.soft = box(box(this.S, 3), 2); }
+    this.root = []; for (let i = 0; i < N; i++) if (this.ins[i] || i < NX) this.root.push(i);
     this.gone = new Uint8Array(N); this.B.fill(BACK); this.stage = 0; this.size = C.hewSize; this.dent = F32(); this.outside = 0; this.fell = 0;
     for (let i = 0; i < N; i++) { const x = X(i), y = Y(i), p = this.psi(x, y); this.H[i] = 0.010 * (noise(p * 7 + 40, y * 0.9 + seed % 97) - 0.5) + 0.018 * (noise(x * 1.5 + 9, y * 1.1) - 0.5) + 0.0025 * (noise(p * 60, y * 2.2) - 0.5); this.M[i] = 1; if (!this.ins[i]) this.outside++; }
     this.trim(0, NY - 1);
@@ -87,7 +97,16 @@ export class Statue extends Tapped {
   hew(x, y) {
     const r = this.size, j0 = max(0, (y - r * 1.5 + SY / 2) / DY | 0), j1 = min(NY - 1, (y + r * 1.5 + SY / 2) / DY + 1 | 0); let n = 0, over = 0;
     for (let j = j0; j <= j1; j++) for (let k = 0; k < NX; k++) { const i = j * NX + k, dx = X(i) - x, dy = Y(i) - y; if (abs(dx) > r * 1.2) continue; const e = hypot(dx / r, dy / (r * 1.4)) + 0.22 * (noise(X(i) * 9 + this.strokes, Y(i) * 3) - 0.5); if (e >= 1) continue; if (!this.ins[i]) { if (!this.gone[i]) { this.gone[i] = 1; n++; } } else if (e < 0.6) { const a = 0.020 * (1 - (e / 0.6) ** 2); this.D[i] = min(C.overMax, this.D[i] + a); over++; } }
-    this.fell += n; const a = max(0, j0 - 5), b = min(NY - 1, j1 + 5); this.trim(a, b); this.touch(a, b); return { n, over, left: 1 };
+    let lo = j0, hi = j1; const drop = []; if (n) {
+      this.trim(max(0, j0 - 5), min(NY - 1, j1 + 5)); const s = this.held(); for (let i = 0; i < N; i++) if (!s[i] && !this.gone[i]) { // 支えのなくなった木は、一緒に落ちる
+        const l = reach([i], k => !this.gone[k] && !s[k]).list; for (const k of l) { this.gone[k] = 1; const j = k / NX | 0; lo = min(lo, j); hi = max(hi, j); } n += l.length; if (l.length > 60) drop.push(l[l.length >> 1]);
+      }
+    }
+    this.fell += n; const a = max(0, lo - 5), b = min(NY - 1, hi + 5); this.trim(a, b); this.touch(a, b); return { n, over, left: 1, drop };
+  }
+  held() { // 像か、台につながっている木。描いて見えないほど細い糸は、つながりに数えない
+    const { seen, list } = reach(this.root, i => this.ins[i] || !this.gone[i] && this.M[i] >= 0.5); let f = [...list];
+    for (let k = 0; k < 5; k++) { const g = []; for (const i of f) { const c = i % NX; for (const o of [c ? i - 1 : -1, c < NX - 1 ? i + 1 : -1, i - NX, i + NX]) if (o >= 0 && o < N && !seen[o] && !this.gone[o]) { seen[o] = 1; g.push(o); } } f = g; } return seen;
   }
   trim(a, b) { // 落とした所のふちを、なめらかにする
     const R = 3; for (let j = a; j <= b; j++) for (let k = 0; k < NX; k++) { let s = 0, c = 0; for (let q = -R; q <= R; q += 1) for (let p = -R; p <= R; p += 1) { const u = k + p, v = j + q; c++; if (u >= 0 && v >= 0 && u < NX && v < NY) s += this.gone[v * NX + u] ? 0 : 1; } this.M[j * NX + k] = s / c; }

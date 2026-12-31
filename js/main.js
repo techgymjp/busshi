@@ -174,7 +174,7 @@ function resume() {
 // トントンと叩く。残りの木が薄いほど、音が高い
 function knock() {
   P.next = C.tapEvery; const p = view.pick(P.x, P.y); if (!p || !wood.on(p[0], p[1])) return; const st = wood.stage, k = wood.tap(p[0], p[1]), r = wood.strike(p[0], p[1], P.first); P.first = false; P.target = p; P.peck = 1; if (!r) { snd.tap(0); return; }
-  if (!st) { if (r.n) { snd.play('crack', 0.55, 0.7 + Math.random() * 0.2); buzz(10); for (let i = 0; i < Math.min(4, 1 + r.n / 900); i++) chip(p, 0.34, 0.05); } snd.play('bite', 0.5, 0.8); }
+  if (!st) { if (r.n) { snd.play('crack', 0.55, 0.7 + Math.random() * 0.2); buzz(10); for (let i = 0; i < Math.min(4, 1 + r.n / 900); i++) chip(p, 0.34, 0.05); for (const i of r.drop) chip(wood.posOf(i), 0.42, 0.06); } snd.play('bite', 0.5, 0.8); }
   else { snd.tap(k); if (r.over > 0.35) snd.play('bite', 0.55, 0.62); else { snd.play('bite', 0.22, 1.2); if (wood.strokes % 2) chip(p, 0.10, 0.012); } view.rip = [p[0], p[1], 0.17 * (0.024 / 0.17) ** k, 0.55]; if (navigator.vibrate) buzz(4); }
   $('stop').disabled = false; if (!st && wood.cleared >= C.hewDone) stand(); else hint();
 }
@@ -240,14 +240,10 @@ function daily() {
   begin(s.l.length ? Wood.replay(daySeed(s.d), shelf.unpack(s.l)) : new Wood(daySeed(s.d))); day = s.d; if (s.r || wood.strokes >= wood.limit) finish(true);
 }
 function showNoneAgain() { result = 'none'; setMode('none'); $('say').textContent = tr('none'); $('about').textContent = tr('tomorrow'); buttons(['next', 'toShelf2', 'top']); hushed(); }
-function demo() { // 題名の画面に置く、彫りかけの木
-  const w = new Wood(+qs.get('demo') || 1), f = w.face;
-  for (let n = 0; n < 14; n++) {
-    let best = null; for (const k of [0.1, 0.32, 0.5]) { const x = f.cx + k; let need = 0, thin = 9; for (let v = -0.95; v < 1; v += 0.06) for (const q of [-0.09, 0, 0.09]) { const i = w.idx(x + q, f.cy + v * f.s * f.asp); if (w.zone[i] === 2 && !w.rev[i]) { need++; thin = Math.min(thin, w.H[i] - w.env[i]); } } if (!best || need > best.need) best = { x, need, thin }; }
-    if (best.need < 3) break; const t = f.cy + f.s * f.asp + 0.12; let x = best.x; w.begin(x, t, clamp(best.thin + 0.03, 0.03, C.sinkMax));
-    for (let y = t; y > f.cy - f.s * f.asp - 0.1; y -= 0.02) { const g = w.grainDir(x, y); x -= g[0] / g[1] * 0.02; if (w.move(x, y)) break; } w.end(); for (let i = 0; i < 30; i++) w.flake(0.04);
-  }
-  return w;
+function demo() { // 題名の画面に置く像。上は彫り上がり、台座の片側はまだ荒彫りのまま
+  const w = new Statue(+qs.get('demo') || 3, 'nyorai'); w.stand(true);
+  for (let i = 0; i < w.L.length; i++) if (w.ins[i]) { const p = w.posOf(i), q = clamp((-0.30 + p[0] * 0.55 - p[1]) / 0.34 + 0.05 * Math.sin(p[0] * 23 + p[1] * 9), 0, 1); w.L[i] *= 0.05 + 0.95 * q * q * (3 - 2 * q); }
+  w.all(); return w;
 }
 let looking = null, photo = null, turn = 0, demoWood, loaded = false;
 function goTitle() { reset(); job = null; course = 'free'; turn = 0; wood = demoWood ??= demo(); view.setWood(wood); stage.classList.remove('light'); setMode('title'); hushed(); $('toShelf').hidden = !shelf.all().length; $('daily').textContent = tr('daily') + (dailyState().r ? ' ✓' : ''); }
@@ -264,11 +260,12 @@ cv.addEventListener('pointerdown', e => {
   else if (wood.free && mode === 'play') { const i = p && wood.on(p[0], p[1]) && wood.idx(p[0], p[1]); if (p && wood.on(p[0], p[1]) && (!wood.stage || wood.M[i] >= 0.5)) { P.kind = 'tap'; P.first = true; P.target = null; knock(); } else P.kind = 'turn'; }
   else if (p && wood.on(p[0], p[1]) && wood.strokes < wood.limit) { P.kind = 'hold'; P.target = p; } else if (mode === 'split') { P.kind = 'aim'; P.aim = aim; } else { const q = mode === 'look' && view.pick(x, y); P.kind = q && wood.on(q[0], q[1]) ? 'light' : 'turn'; } wake();
 });
+const around = () => wood.free && (mode !== 'play' || wood instanceof Statue); // 全身の像は、後ろまで回せる
 cv.addEventListener('pointermove', e => {
   if (e.pointerId !== P.id) return; P.x = e.clientX; P.y = e.clientY; const dx = P.x - P.sx, dy = P.y - P.sy;
   if (P.kind === 'aim') { aim = clamp(P.aim + dx * 0.0022, -0.4, 0.4); placeWedge(); }
   if (P.kind === 'light') { const x = clamp((P.x / innerWidth - 0.5) * 2.2, -0.86, 0.86), y = clamp((0.42 - P.y / innerHeight) * 2.2, -0.8, 0.8), z = 0.62, l = Math.hypot(x, y, z); view.light = [x / l, y / l, z / l]; wake(); }
-  if (P.kind === 'turn') { view.yaw = wood.free && mode !== 'play' ? P.yaw + dx * 0.008 : clamp(P.yaw + dx * 0.006, -1.05, 1.05); view.pitch = clamp(P.pitch + dy * 0.003, -0.3, 0.35); wake(); }
+  if (P.kind === 'turn') { turn = sway = 14; view.yaw = around() ? P.yaw + dx * 0.008 : clamp(P.yaw + dx * 0.006, -1.05, 1.05); view.pitch = clamp(P.pitch + dy * 0.003, -0.3, 0.35); wake(); }
   else if (P.kind === 'hold') { if (Math.hypot(dx, dy) > C.moveStart) { if (P.depth >= C.biteMin) startCut(); else { P.kind = 'slip'; view.tool = null; gauge(false); wake(); } } }
   if (P.kind === 'carve') { const p = view.pick(P.x, P.y); if (p) P.goal = p; gauge(true); }
 });
@@ -280,7 +277,7 @@ function up(e, cancel) {
 cv.addEventListener('pointerup', e => up(e)); cv.addEventListener('pointercancel', e => up(e, true)); cv.addEventListener('contextmenu', e => e.preventDefault());
 function tap(p) { const k = wood.tap(p[0], p[1]); snd.tap(k); view.rip = [p[0], p[1], 0.17 * (0.024 / 0.17) ** k, 1]; if (hintStep === 1) { hintStep = 2; hint(); } wake(1); }
 addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d && mode === 'split' && e.target.tagName !== 'SELECT') { aim = clamp(aim + d * 0.012, -0.4, 0.4); placeWedge(); e.preventDefault(); return; }
-  if (!d || mode !== 'play' || e.target.tagName === 'SELECT') return; view.yaw = clamp(view.yaw + d * 0.07, -1.05, 1.05); e.preventDefault(); wake(); });
+  if (!d || mode !== 'play' || e.target.tagName === 'SELECT') return; view.yaw = around() ? view.yaw + d * 0.07 : clamp(view.yaw + d * 0.07, -1.05, 1.05); e.preventDefault(); wake(); });
 
 $('start').onclick = () => { snd.wake(); craft('free'); };
 $('next').onclick = () => { snd.wake(); craft(course === 'daily' ? 'free' : course); };

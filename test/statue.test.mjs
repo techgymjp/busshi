@@ -16,6 +16,10 @@ for (const [k, seed] of [['nyorai', 21], ['bosatsu', 22], ['myoo', 5], ['tenbu',
   const e = shelf.get(shelf.add(s, 'x', '', { b: 1, l })); assert(!e.old && same(s, shelf.rebuild(e)), '棚の像が同じ');
   if (k === 'nyorai' || k === 'myoo' || k === 'nio') { const B = new Back(s); listen(B, 0.75); assert(B.good, 'くり抜ける'); deaf(B, 2); safe(B); let thin = 9; for (let i = 0; i < B.H.length; i++) if (B.hollow[i]) thin = Math.min(thin, B.H[i] - B.B[i]); console.log('  いちばん薄い壁', thin.toFixed(3)); assert(thin > 0.05, '穴は開かない'); for (const [x, y] of eyes(B)) assert(B.hollow[B.idx(x, y)], '目は、くり抜いた中にある'); }
 }
+for (const [k, seed] of [['myoo', 5], ['nio', 8], ['tenbu', 4], ['jizo', 9]]) { // 荒彫りのどの時点でも、宙に浮いた木は残らない。像そのものにも、離れた所はない
+  const s = new Statue(seed, k), held = () => { const h = s.held(); for (let i = 0; i < h.length; i++) assert(h[i] || s.gone[i] || s.M[i] < 0.5, '浮いた木がない'); }; for (let y = 1.0; y > -1.2; y -= 0.22) for (let x = -0.8; x < 0.81; x += 0.16) if (!s.stage) { s.strike(x, y, true); if (s.strokes % 5 === 0) held(); } held();
+  const c = Statue.prototype.held.call({ ...s, root: [s.ins.indexOf(1)], gone: s.ins.map(v => 1 - v) }); let n = 0, all = 0; s.ins.forEach((v, i) => { all += v; n += v && c[i]; }); assert(n === all && all > 20000, k + 'は一体');
+}
 { // 鉈彫り：形より深くは入らない。寄木：弟子の材も、同じ手順なら同じ像
   const n = new Statue(30, 'nyorai', { nata: true }), l0 = (hew(n), [...n.log]); n.stand(true); const c = n.log.length; each(n, (x, y) => n.strike(x, y, true)); assert(n.D.every((v, i) => !n.ins[i] || n.H[i] >= n.S[i] - v - 1e-6)); const e = shelf.get(shelf.add(n, 'x', 'nata', { b: 1, l: [l0, n.log.slice(c)].map(q => shelf.pack(q)) })); assert(same(n, shelf.rebuild(e))); assert.equal(shelf.how(e), 'nata');
   const o = { q: [1, 2] }, a = carved(8, 'nio', [[], []], o), b = carved(8, 'nio', [[], []], o), z = carved(8, 'nio', [[], []]); assert(same(a, b) && a.done > z.done + 0.3, '弟子の分だけ進む');

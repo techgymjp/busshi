@@ -5,6 +5,13 @@ const find = c => { if (!c) return null; const l = c.toLowerCase().replace('_', 
 export let lang = find(new URLSearchParams(location.search).get('lang')) || find(store.get('lang')) || (navigator.languages || [navigator.language]).map(find).find(Boolean) || 'en';
 let dict = {};
 export const tr = (k, o) => (dict[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => o?.[n] ?? '');
+// 言葉の途中で改行しないよう、改行してよい所にだけ、幅のない区切りを入れる（style.css の keep-all と組で働く）。
+// 日本語：かなや読点の後に、漢字・カタカナが来る所。ただし「取り除く」「お寺」のような、ひと続きの言葉は切らない
+export function fold(s) {
+  if (lang === 'ja') return s.replace(/([ぁ-ん、。])(?=[一-龠々ァ-ヴ「])/g, (m, c, i) => (/[おごっん]/.test(c) || s.startsWith('り抜', i) || (/[りちみきしいえけせてげめれびぎじ]/.test(c) && /[一-龠々]/.test(s[i - 1] || '')) ? c : c + '\u200b')).replace(/〜(?=\d)/g, '\u2060〜\u2060');
+  if (lang === 'zh-TW' && Intl.Segmenter) return [...new Intl.Segmenter('zh-TW', { granularity: 'word' }).segment(s)].map((q, i, a) => (i && q.isWordLike && q.segment.length + a[i - 1].segment.length > 2 ? '\u200b' : '') + q.segment).join('').replace(/([「『（])\u200b/g, '$1');
+  return s;
+}
 export async function setLang(l, save = true) {
   dict = (await import(`../lang/${l}.js`)).default; lang = l; if (save) store.set('lang', l);
   document.documentElement.lang = l; document.documentElement.dir = ['ar', 'ur'].includes(l) ? 'rtl' : 'ltr';

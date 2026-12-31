@@ -76,6 +76,18 @@ button.link { border: 0; background: none; text-decoration: underline; text-deco
 .statue span, .statue small { order: 2; overflow-wrap: anywhere; } .statue small { font-size: 13px; opacity: .8; }
 #links { position: absolute; bottom: 0; inset-inline: 0; margin: auto; width: min(340px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 14px; border-radius: 10px; background: #2a1a10; box-shadow: 0 10px 40px #000; }
 #links > * { min-height: 48px; display: grid; place-items: center; border: 0; border-radius: 6px; background: #573c28; color: var(--cream); text-decoration: none; }
+/* 横向きのスマホ：文は像に重ねず、横の空いた所に置く（--col は main.js の layout） */
+#hint, #about { overflow-wrap: anywhere; } :lang(ja) :is(#hint, #about), :lang(zh) :is(#hint, #about), :lang(ko) { word-break: keep-all; }
+.side { --from: calc(max(env(safe-area-inset-left), env(safe-area-inset-right)) + 14px); }
+.side #hint, .side:is([data-mode=end], [data-mode=look]) :is(#say, #about) { inset-inline: var(--from) auto; width: calc(var(--col) - var(--from)); max-width: none; margin: 0; text-align: start; }
+.side #hint { inset-block: calc(env(safe-area-inset-top) + 64px) auto; width: fit-content; max-width: calc(var(--col) - var(--from)); padding: 8px 14px; }
+.side:is([data-mode=end], [data-mode=look]) :is(#say, #about):not(:empty) { padding: 8px 14px; background: #1c100ab8; border-radius: 14px; text-shadow: none; }
+.side:is([data-mode=end], [data-mode=look]) #say { inset-block-start: calc(env(safe-area-inset-top) + 14px); font-size: 20px; line-height: 1.35; }
+.side:is([data-mode=end], [data-mode=look]) #say:has(+ #about:not(:empty)) { border-radius: 14px 14px 0 0; padding-bottom: 2px; }
+.side:is([data-mode=end], [data-mode=look]) #say:not(:empty) + #about:not(:empty) { border-radius: 0 0 14px 14px; padding-top: 4px; animation-name: ink; }
+@media (max-width: 600px) { .side { --from: calc(max(env(safe-area-inset-left), env(safe-area-inset-right)) + 10px); } .side #hint { padding-inline: 10px; font-size: 14px; } .side #title h1 { padding-inline: 10px; font-size: 24px; } .side:is([data-mode=end], [data-mode=look]) :is(#say, #about):not(:empty) { padding-inline: 10px; } .side:is([data-mode=end], [data-mode=look]) #say { inset-block-start: 8px; font-size: 17px; } .side:is([data-mode=end], [data-mode=look]) #about { font-size: 13px; line-height: 1.4; } } /* いちばん小さい画面 */
+.side #title h1 { inset-block-start: 14px; inset-inline: var(--from) auto; max-width: calc(var(--col) - var(--from)); padding: 8px 16px 10px; border-radius: 14px; background: #1c100ab8; font-size: 30px; overflow-wrap: anywhere; }
+@keyframes ink { from { color: transparent; } 50% { color: transparent; } }
 /* 彫りすぎた時は、像を見せずに文字だけにする */
 [data-mode=none] > canvas, [data-mode=none] > #dawn { visibility: hidden; }
 [data-mode=none] #end { background: #1c110a; }

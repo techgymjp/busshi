@@ -2,13 +2,13 @@
 import { C } from './config.js';
 import { Statue, Face, Back, carved } from './statue.js';
 import { plain, SOLIDS, Solid, Hollow, solid, eyesOf, splitAt, load as loadSolid, got } from './solid.js';
-import { Wood, Blank, kindOf, tiltOf, glassy, eyes, SY, BACK, NX, NY } from './wood.js';
+import { Wood, Blank, kindOf, tiltOf, glassy, eyes, SX, SY, BACK, NX, NY } from './wood.js';
 import { View, mul, LIGHT } from './gl.js';
 import * as snd from './audio.js';
 import * as room from './room.js';
 import * as shelf from './shelf.js';
 import { native, app } from './app.js';
-import { lang, setLang, tr, picker, store } from './i18n.js';
+import { lang, setLang, fold, tr, picker, store } from './i18n.js';
 
 const $ = id => document.getElementById(id), stage = $('stage'), qs = new URLSearchParams(location.search);
 const NAME = () => `${tr('title')} ― ${tr('sub')}`;
@@ -22,8 +22,10 @@ const P = { id: null, kind: '', x: 0, y: 0, sx: 0, sy: 0, t: 0, depth: 0, target
 // ---------------- 画面 ----------------
 const titleEnd = () => document.querySelector('h1').getBoundingClientRect().bottom; // 題名の行数は言語で変わる
 const bar = () => (stage.classList.contains('ad') ? parseFloat(getComputedStyle(stage).getPropertyValue('--ad')) || 0 : 0); // 下のバナー広告の高さ（アプリだけ）
+const put = (id, s) => { $(id).textContent = fold(s); }; // 長めの文。言葉の途中で改行しない
 function layout() {
-  const w = innerWidth, h = innerHeight, side = h < 560; $('about').style.top = mode === 'end' || mode === 'look' ? `${$('say').getBoundingClientRect().bottom + 4}px` : '';
+  const w = innerWidth, h = innerHeight, side = h < 560, col = side && w > h * 1.4; stage.classList.toggle('side', col); if (col) stage.style.setProperty('--col', `${Math.round(w / 2 - SX / 2 * (h - 50) / (SY * 1.05) - 16)}px`); /* 横向きの時は、文を像の横の空いた所に置く。--col: 木の手前までの幅 */
+  $('about').style.top = mode === 'end' || mode === 'look' ? `${$('say').getBoundingClientRect().bottom + (col ? 0 : 4)}px` : '';
   view.pad = side ? { top: 20, bottom: 30 } : mode === 'title' ? { top: titleEnd() + 14, bottom: 202 + (native ? 34 : 0) + bar() } : mode === 'end' || mode === 'look' ? { top: Math.max(84, $('about').getBoundingClientRect().bottom + 14), bottom: 206 + bar() } : { top: 74, bottom: 128 };
   view.hi = Math.max(dpr, Math.min(devicePixelRatio || 1, dpr < 1.2 && touch ? 1.4 : 2.5)); view.resize(w, h, dpr); // hi: 止まっている時の細かさ
 }
@@ -128,10 +130,10 @@ let hintStep = 0, course = 'free', front = null, spin = null, halve = null, job 
 const scene = () => (mode === 'play' ? course === 'daily' ? 'ten' : wood.part || wood instanceof Face ? 'face' : wood.free && !wood.stage ? 'cut' : 'body' : mode === 'split' ? 'cut' : mode === 'eyes' ? 'face' : (mode === 'end' && result === 'found') || mode === 'look' ? 'end' : 'title'); // 曲の場面
 const hushed = () => snd.scene(scene()) || snd.mood(result === 'none' || course === 'mushin' && mode === 'play' ? 0 : mode === 'play' ? clamp((wood.limit - wood.strokes - 1) / C.musicQuiet, 0, 1) : 1);
 const isBack = w => w instanceof Back || !!w?.inner; // 裏から中をくり抜いている
-function hint() { $('hint').textContent = mode === 'eyes' ? tr('eyeHint') : mode === 'split' ? tr(tries ? 'slip' : 'wedge') : wood?.free ? (wood.stage && wood.strokes - (wood.hintAt || 0) > 24 ? '' : wood.part || wood instanceof Face ? tr('hs3') : isBack(wood) ? tr('hollow') : !wood.stage ? tr('hs1') : wood.scoop ? tr('d_nata') : tr('hs2')) : !wood?.strokes && course === 'mushin' ? tr('d_mushin') : hintStep ? tr('h' + hintStep) : ''; }
+function hint() { put('hint', mode === 'eyes' ? tr('eyeHint') : mode === 'split' ? tr(tries ? 'slip' : 'wedge') : wood?.free ? (wood.stage && wood.strokes - (wood.hintAt || 0) > 24 ? '' : wood.part || wood instanceof Face ? tr('hs3') : isBack(wood) ? tr('hollow') : !wood.stage ? tr('hs1') : wood.scoop ? tr('d_nata') : tr('hs2')) : !wood?.strokes && course === 'mushin' ? tr('d_mushin') : hintStep ? tr('h' + hintStep) : ''); }
 function marks() { const n = wood.strokes; $('marks').replaceChildren(...Array.from({ length: wood.limit > 90 ? 0 : wood.limit }, (_, i) => { const e = document.createElement('i'); if (i >= wood.limit - n) e.className = 'used'; return e; })); $('marks').setAttribute('aria-label', `${wood.limit - n} / ${wood.limit}`); }
 // 何の像かは、出てきた後に言う。はじめの 1 体だけは、いちばん飾りのない如来の木を選ぶ
-function about(k, m) { k = k && plain(k); $('say').textContent = k ? tr('k_' + k) + (m ? ` · ${tr(m)}` : '') : result === 'still' ? tr('still') : ''; $('about').textContent = k ? tr('t_' + (m || k)) : ''; }
+function about(k, m) { k = k && plain(k); $('say').textContent = k ? tr('k_' + k) + (m ? ` · ${tr(m)}` : '') : result === 'still' ? tr('still') : ''; put('about', k ? tr('t_' + (m || k)) : ''); }
 function begin(w) { wood = w; view.zoom = null; stopWord(); view.setWood(w); $('stop').disabled = !w.strokes; stage.classList.remove('light'); view.yaw = view.pitch = 0; hintStep = store.get('hint') ? 0 : 1; marks(); setMode('play'); hint(); hushed(); wake(0.5); }
 function reset() { finishAt = 0; result = ''; again = 0; looking = front = spin = halve = pan = null; day = ''; view.zoom = null; view.eye = view.cut = null; view.light = null; about(); P.id = null; P.kind = ''; view.chips = []; view.dust = []; view.tool = null; snd.hush(); gauge(false); }
 function buttons(o) { for (const id of ['more', 'flip', 'split', 'gaze', 'next', 'down', 'toShelf2', 'top']) $(id).hidden = !o.includes(id); }
@@ -143,7 +145,7 @@ function finish(all) {
   if (result === 'none') return showNone();
   const more = result === 'still' && wood.strokes < wood.limit, first = course !== 'daily' || !dailyState().r;
   if (course === 'daily' && !more) keepDaily(result);
-  showEnd(more ? 'more' : 'next', result === 'found' ? wood.kind : ''); if (course === 'daily' && !more && (!first || result !== 'found')) $('about').textContent = tr('tomorrow');
+  showEnd(more ? 'more' : 'next', result === 'found' ? wood.kind : ''); if (course === 'daily' && !more && (!first || result !== 'found')) put('about', tr('tomorrow'));
   setMode('end'); hushed(); if (result === 'found' && first) shelf.add(wood, thumb());
 }
 const thumb = () => picture(240, 320).toDataURL('image/jpeg', 0.82);
@@ -152,7 +154,7 @@ function turnTo(w, done, eye, t = 0) { if (calm) { wood = w; view.setWood(w); vi
 // 像は見せず、文字だけにする
 function showNone() {
   const d = day; if (course === 'daily') keepDaily('none'); reset(); result = 'none'; day = d;
-  setMode('none'); $('say').textContent = tr('none'); $('about').textContent = d ? tr('tomorrow') : ''; buttons(['next', 'toShelf2', 'top']); $('next').focus({ preventScroll: true }); hushed(); snd.play('close', 0.5);
+  setMode('none'); $('say').textContent = tr('none'); put('about', d ? tr('tomorrow') : ''); buttons(['next', 'toShelf2', 'top']); $('next').focus({ preventScroll: true }); hushed(); snd.play('close', 0.5);
 }
 // ---------------- 工房 ----------------
 const ways = ['ichi', 'nata', 'wari', 'yose', 'mushin'];
@@ -238,9 +240,9 @@ function goSplit() { const f = wood, id = kept; reset(); kept = id; wood = f; ti
 function placeWedge() { view.model(); const f = wood.face, y1 = Math.min(SY / 2, f.cy + f.s * 2.1), [x, y] = view.screen([0, y1, wood.solid ? view.cut.z - tilt * y1 : -0.42]), h = view.scale * (y1 + SY / 2), e = $('wedge'); e.style.transform = `translate(${x - 30}px, ${y - 62}px) rotate(${aim}rad)`; e.firstElementChild.style.height = `${h * 0.96 + 62}px`; e.firstElementChild.setAttribute('viewBox', `0 0 60 ${h * 0.96 + 62}`); wake(); }
 $('strike').onclick = () => {
   if (halve) return; snd.wake();
-  if (Math.abs(aim + tilt) * 57.3 <= C.splitAim) { snd.play('crack', 1, 0.62); snd.play('close', 0.9); buzz(45); $('strike').hidden = $('wedge').hidden = true; $('hint').textContent = ''; const f = wood, id = kept; halve = { t: 0, done: () => { kept = id; toBack(f, 0.5); } }; wake(); return; }
+  if (Math.abs(aim + tilt) * 57.3 <= C.splitAim) { snd.play('crack', 1, 0.62); snd.play('close', 0.9); buzz(45); $('strike').hidden = $('wedge').hidden = true; put('hint', ''); const f = wood, id = kept; halve = { t: 0, done: () => { kept = id; toBack(f, 0.5); } }; wake(); return; }
   snd.play('bite', 0.9, 0.8); buzz(12); tries++; hint(); if (tries < C.splitTries) return;
-  const f = wood; reset(); wood = f; result = 'found'; dropJob(); showEnd('next', f.kind); $('about').textContent = tr('nosplit'); setMode('end'); hushed(); // 像は無事。割れなかっただけ
+  const f = wood; reset(); wood = f; result = 'found'; dropJob(); showEnd('next', f.kind); put('about', tr('nosplit')); setMode('end'); hushed(); // 像は無事。割れなかっただけ
 };
 // 寄木：弟子に渡す材を選ぶ
 let given = new Set();
@@ -255,8 +257,8 @@ function openEyes(o) { const w = wood; reset(); wood = w; gem = o; view.yaw = vi
 $('gaze').onclick = () => { snd.wake(); const f = wood, id = kept, b = f.solid ? new Hollow(f) : new Back(f), e = { p: eyesOf(b), on: 0, back: true }; b.L.fill(0); b.all(); reset(); turnTo(b, () => openEyes({ front: f, id, n: 0, way: 'yose' }), e); }; // 寄木の像は、材を組む前に中をくり抜いてある
 function setEye(q) {
   const e = view.eye, k = e.p.findIndex(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < wood.face.s * 0.36); if (k < 0 || e.on & 1 << k) return; e.on |= 1 << k; snd.play('bite', 0.7, 1.5); buzz(8); wake(); if (e.on !== 3) return;
-  const { front: f, id, n, way } = gem, me = gem; setTimeout(() => { if (mode !== 'eyes' || gem !== me) return; $('hint').textContent = ''; if (id) shelf.mark(id, { g: 1 });
-    const w = wood, z = close(w); reset(); wood = w; view.eye = e; view.zoom = z; turnTo(f, () => setTimeout(() => { if (wood !== f || mode === 'title') return; zoomTo(z, { k: 1, y: 0 }, () => { result = 'found'; showEnd('next', f.kind, way, n); $('about').textContent = tr('t_eyes'); setMode('end'); hushed(); if (id) shelf.mark(id, { i: thumb() }); }); }, calm ? 0 : 1800), { p: eyesOf(f), on: 3 }); view.zoom = z; view.camera(); }, 1100); // しばらく、ただ目が合う
+  const { front: f, id, n, way } = gem, me = gem; setTimeout(() => { if (mode !== 'eyes' || gem !== me) return; put('hint', ''); if (id) shelf.mark(id, { g: 1 });
+    const w = wood, z = close(w); reset(); wood = w; view.eye = e; view.zoom = z; turnTo(f, () => setTimeout(() => { if (wood !== f || mode === 'title') return; zoomTo(z, { k: 1, y: 0 }, () => { result = 'found'; showEnd('next', f.kind, way, n); put('about', tr('t_eyes')); setMode('end'); hushed(); if (id) shelf.mark(id, { i: thumb() }); }); }, calm ? 0 : 1800), { p: eyesOf(f), on: 3 }); view.zoom = z; view.camera(); }, 1100); // しばらく、ただ目が合う
 }
 $('split').onclick = () => { snd.wake(); goSplit(); };
 $('toCraft').onclick = () => { snd.wake(); goCraft(); };
@@ -271,7 +273,7 @@ function daily() {
   if (s.r === 'none') { wood = demoWood; return showNoneAgain(); }
   begin(s.l.length ? Wood.replay(daySeed(s.d), shelf.unpack(s.l)) : new Wood(daySeed(s.d))); day = s.d; if (s.r || wood.strokes >= wood.limit) finish(true);
 }
-function showNoneAgain() { result = 'none'; setMode('none'); $('say').textContent = tr('none'); $('about').textContent = tr('tomorrow'); buttons(['next', 'toShelf2', 'top']); hushed(); }
+function showNoneAgain() { result = 'none'; setMode('none'); $('say').textContent = tr('none'); put('about', tr('tomorrow')); buttons(['next', 'toShelf2', 'top']); hushed(); }
 function demo() { // 題名の画面に置く像。上は彫り上がり、台座の片側はまだ荒彫りのまま
   const w = new Statue(+qs.get('demo') || 3, 'nyorai'); w.stand(true);
   for (let i = 0; i < w.L.length; i++) if (w.ins[i]) { const p = w.posOf(i), q = clamp((-0.30 + p[0] * 0.55 - p[1]) / 0.34 + 0.05 * Math.sin(p[0] * 23 + p[1] * 9), 0, 1); w.L[i] *= 0.05 + 0.95 * q * q * (3 - 2 * q); }
@@ -323,7 +325,7 @@ $('top').onclick = () => via(goTitle); document.querySelectorAll('.leave').forEa
 function goShelf() { reset(); $('empty').hidden = shelf.draw($('statues'), look) > 0; setMode('shelf'); hushed(); }
 function look(id) { // 棚の像を手に取る。木をなぞると明かりが動き、外をなぞると回る
   const e = shelf.get(id); if (!e || e.old) return; snd.wake(); if (SOLIDS[e.k] && !got(e.k)) { loadSolid(e.k).then(() => { if (mode === 'shelf') look(id); }).catch(() => {}); return; } reset(); looking = e; again = e.r || 0; wood = shelf.rebuild(e); view.setWood(wood); if (e.g) view.eye = { p: eyesOf(wood), on: 3 }; photo = null; result = 'found'; view.yaw = 0.16; view.pitch = 0;
-  about(e.k, shelf.how(e)); $('about').textContent = tr('light'); $('count').textContent = again ? tr('redone', { n: again }) : e.b ? '' : tr('n', { n: e.n }); buttons(['toShelf2', 'down']); $('down').textContent = tr('down'); $('down').dataset.sure = ''; stage.classList.remove('light'); setMode('look'); hushed();
+  about(e.k, shelf.how(e)); put('about', tr('light')); $('count').textContent = again ? tr('redone', { n: again }) : e.b ? '' : tr('n', { n: e.n }); buttons(['toShelf2', 'down']); $('down').textContent = tr('down'); $('down').dataset.sure = ''; stage.classList.remove('light'); setMode('look'); hushed();
 }
 $('toShelf').onclick = $('toShelf2').onclick = goShelf;
 $('down').onclick = () => { if (!$('down').dataset.sure) { $('down').dataset.sure = 1; $('down').textContent = tr('down2'); return; } shelf.remove(looking.id); goShelf(); };

@@ -103,15 +103,16 @@ function endCut() {
   const k = P.chip; P.chip = null;
   if (k.L > 0.02) { view.model(); k.base = mul(view.M, k.m); k.pos = [k.base[12], k.base[13], k.base[14] + 0.03]; k.base[12] = k.base[13] = k.base[14] = 0; k.world = true; k.a = 0; k.w = (Math.random() - 0.5) * 5; k.v = [(c.dir?.[0] || 0) * 0.35 + (Math.random() - 0.5) * 0.4, 0.55, 0.95]; } else view.chips = view.chips.filter(x => x !== k);
   if (hintStep === 2) { hintStep = 0; store.set('hint', 1); hint(); }
-  $('stop').disabled = false; if (wood.strokes >= C.strokes) { finishAt = clock + 1.5; $('stop').disabled = true; } wake(1);
+  $('stop').disabled = false; if (wood.strokes >= C.strokes) { finishAt = clock + 1.5; $('stop').disabled = true; } hushed(); wake(1);
 }
 
 // ---------------- 進行 ----------------
 let hintStep = 0;
+const hushed = () => snd.mood(result === 'none' ? 0 : mode === 'play' ? clamp((C.strokes - wood.strokes - 1) / C.musicQuiet, 0, 1) : 1);
 function hint() { $('hint').textContent = hintStep ? tr('h' + hintStep) : ''; }
 function marks() { const n = wood.strokes; $('marks').replaceChildren(...Array.from({ length: C.strokes }, (_, i) => { const e = document.createElement('i'); if (i >= C.strokes - n) e.className = 'used'; return e; })); $('marks').setAttribute('aria-label', `${C.strokes - n} / ${C.strokes}`); }
 function newWood() {
-  reset(); wood = new Wood(seed++); view.setWood(wood); $('stop').disabled = true; stage.classList.remove('light'); view.yaw = 0; view.pitch = 0; hintStep = store.get('hint') ? 0 : 1; hint(); marks(); setMode('play'); wake(0.5);
+  reset(); wood = new Wood(seed++); view.setWood(wood); $('stop').disabled = true; stage.classList.remove('light'); view.yaw = 0; view.pitch = 0; hintStep = store.get('hint') ? 0 : 1; hint(); marks(); setMode('play'); hushed(); wake(0.5);
 }
 function reset() { finishAt = 0; result = ''; P.id = null; P.kind = ''; view.chips = []; view.dust = []; view.tool = null; snd.hush(); gauge(false); }
 function finish(all) {
@@ -119,9 +120,9 @@ function finish(all) {
   result = wood.verdict(); if (result === 'none' && !all) result = 'still'; // 自分でやめた時は、つづけられる
   if (result === 'none') return showNone();
   sway = 0; $('say').textContent = result === 'still' ? tr('still') : ''; $('count').textContent = tr('n', { n: wood.strokes });
-  const more = result === 'still' && wood.strokes < C.strokes; $('more').hidden = !more; $('next').hidden = more; stage.classList.toggle('light', result === 'found'); setMode('end');
+  const more = result === 'still' && wood.strokes < C.strokes; $('more').hidden = !more; $('next').hidden = more; stage.classList.toggle('light', result === 'found'); setMode('end'); hushed();
 }
-function showNone() { reset(); result = 'none'; setMode('none'); $('say').textContent = tr('none'); $('more').hidden = true; $('next').hidden = false; $('next').focus({ preventScroll: true }); snd.play('close', 0.5); }
+function showNone() { reset(); result = 'none'; setMode('none'); $('say').textContent = tr('none'); $('more').hidden = true; $('next').hidden = false; $('next').focus({ preventScroll: true }); hushed(); snd.play('close', 0.5); }
 function demo() { // 題名の画面に置く、彫りかけの木
   const w = new Wood(+qs.get('demo') || 11), f = w.face;
   for (let n = 0; n < 14; n++) {
@@ -132,7 +133,7 @@ function demo() { // 題名の画面に置く、彫りかけの木
   return w;
 }
 let turn = 0, demoWood, loaded = false;
-function goTitle() { reset(); turn = 0; wood = demoWood ??= demo(); view.setWood(wood); stage.classList.remove('light'); setMode('title'); }
+function goTitle() { reset(); turn = 0; wood = demoWood ??= demo(); view.setWood(wood); stage.classList.remove('light'); setMode('title'); hushed(); }
 
 // ---------------- 操作 ----------------
 const cv = $('view');
@@ -161,7 +162,7 @@ addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.
 
 $('start').onclick = () => { snd.wake(); newWood(); };
 $('next').onclick = () => { snd.wake(); newWood(); };
-$('more').onclick = () => { snd.wake(); view.yaw = view.pitch = 0; setMode('play'); wake(); };
+$('more').onclick = () => { snd.wake(); view.yaw = view.pitch = 0; result = ''; setMode('play'); hushed(); wake(); };
 $('top').onclick = goTitle;
 $('stop').onclick = () => { if (!finishAt && wood.strokes) finish(false); };
 let on = store.get('mute') !== '1'; const paintSound = () => $('sound').setAttribute('aria-pressed', on);

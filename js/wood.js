@@ -22,11 +22,14 @@ function noise(x, y) {
 // 小刀でそいだ、小さな面の集まり
 function facet(x, y) { const i = Math.floor(x), j = Math.floor(y); let a = 9; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const dx = i + p + hash(i + p, j + q) - x, dy = j + q + hash(i + p + 57, j + q + 13) - y; a = min(a, dx * dx + dy * dy); } return 0.5 - a; }
 
+// 浅い木と深い木に寄せる。中くらいの深さで決め打ちしても当たらない
+const split = r => 0.5 + 0.5 * Math.sign(r) * abs(r) ** C.burySplit;
+
 export class Wood {
   constructor(seed) {
     this.seed = seed; const r = rng(seed), R = (a, b) => a + (b - a) * r();
     this.face = {
-      cx: R(-0.21, 0.21), cy: R(-0.02, 0.26), s: R(0.46, 0.53), asp: R(1.26, 1.42), rot: R(-0.09, 0.09), bury: R(C.buryMin, C.buryMax),
+      cx: R(-0.21, 0.21), cy: R(-0.02, 0.26), s: R(0.46, 0.53), asp: R(1.26, 1.42), rot: R(-0.09, 0.09), bury: C.buryMin + (C.buryMax - C.buryMin) * split(R(-1, 1)),
       brow: R(0, 1), eyeW: R(0.2, 0.27), eyeY: R(0.02, 0.1), tilt: R(-0.12, 0.2), open: R(0.7, 1.2), nose: R(0.8, 1.3), noseL: R(0.2, 0.34), smile: R(0.05, 0.75), mouthW: R(0.2, 0.31),
       cheek: R(0.6, 1.3), ush: R(0.42, 0.62), ushH: R(0.26, 0.46), hair: Math.floor(r() * 3), urna: r() < 0.6, ear: R(0.45, 0.65),
     };

@@ -17,7 +17,7 @@ function play(seed, ear, hand, o = {}) {
     if (!best || w.revealed > (o.greedy ? 0.97 : C.doneReveal + 0.01)) break; // 出たら、手を止める
     const t = (o.blind ? 0.25 : best.thin + (o.aim ?? 0.035) + gauss(r) * ear);
     const d = Math.min(C.sinkMax, Math.max(C.biteMin, t + gauss(r) * hand * C.sinkSpeed));
-    const A = f.s * f.asp, cutBefore = w.H[w.idx(best.x, f.cy)] < -0.05, top = cutBefore ? best.y0 : best.y0 + 0.14; // はじめは顔の外から、2 度目は溝の中から
+    const A = f.s * f.asp, cutBefore = [-0.1, 0, 0.1].every(q => w.H[w.idx(best.x + q, f.cy)] < -0.05), top = cutBefore ? best.y0 : best.y0 + 0.14; // はじめは顔の外から、2 度目は溝の中から
     let x = best.x; w.begin(x, top, d);
     for (let y = top; y > best.y1 - 0.04; y -= 0.02) { const g = w.grainDir(x, y); x -= g[0] / g[1] * 0.02 * (o.straight ? 0 : 1); if (w.move(x, y) || w.damage > C.failDamage) break; }
     w.end(); for (let i = 0; i < 40; i++) w.flake(0.03);

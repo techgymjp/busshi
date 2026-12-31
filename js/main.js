@@ -23,7 +23,7 @@ function layout() {
 }
 function repaint() { // 工房の絵は、木の置き場所に合わせて描く（結果画面で木が動いても描き直す）
   layout(); const y = view.yaw, p = view.pitch; view.yaw = view.pitch = 0; view.model(); floorY = view.screen([0, -SY / 2, BACK / 2])[1]; view.yaw = y; view.pitch = p;
-  room.draw($('room'), innerWidth, innerHeight, floorY, view.scale * 1.7, innerHeight < 560 ? 20 : mode === 'title' ? titleEnd() + 12 : 84); wake(0.1);
+  room.draw($('room'), view, innerHeight < 560 ? 20 : mode === 'title' ? titleEnd() + 12 : 84); wake(0.1);
 }
 function setMode(m) { mode = m; stage.dataset.mode = m; $('end').hidden = m !== 'end' && m !== 'none'; $('links').hidden = true; if (m !== 'none') repaint(); }
 // 動きがある間だけ描く。止まっている間は電池を使わない
@@ -56,7 +56,7 @@ function tick(dt) {
     for (let i = 0; i < 3; i++) c.pos[i] += c.v[i] * dt;
     const s = Math.sin(c.a), k = Math.cos(c.a), R = new Float32Array([k, s, 0, 0, -s, k, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); c.m = mul(R, c.base); c.m[12] = c.pos[0]; c.m[13] = c.pos[1]; c.m[14] = c.pos[2];
     if (c.pos[1] > -1.27) return true;
-    const x = (view.V[0] * c.pos[0] / (view.D - c.pos[2]) + 1) / 2 * innerWidth; room.addChip(x, c.L, c.deep, view.scale); snd.drop(c.deep); return false;
+    room.addChip(view, c); snd.drop(c.deep); return false;
   });
   if (view.rip[3] > 0) { view.rip[3] = Math.max(0, view.rip[3] - dt * 1.15); wake(); }
   if (mode === 'title' && loaded && !calm) { view.yaw = 0.3 + 0.2 * Math.sin(clock * 0.45); view.pitch = 0.03; wake(); }
@@ -90,7 +90,7 @@ function carve(dt) {
   if (c.dir) {
     const [ux, uy] = c.dir, k = P.chip, thick = c.area ? c.volume / c.area : 0; P.dir = c.dir; setTool(c.x, c.y, c.z, c.dir);
     // 木くずの長さと厚みは、実際に削れた量から決まる
-    k.L = c.area * (1.7 / (NX - 1)) * (SY / (NY - 1)) / (2 * C.bladeHalf) * 0.95; k.deep = thick; k.R = 0.052 + thick * 0.3; k.th = 0.002 + thick * 0.13;
+    k.L = c.area * (1.7 / (NX - 1)) * (SY / (NY - 1)) / (2 * C.bladeHalf) * 0.95; k.deep = thick; k.R = 0.052 + thick * 0.3; k.th = 0.0016 + thick * 0.085;
     k.m = new Float32Array([ux, uy, 0, 0, 0, 0, 1, 0, uy, -ux, 0, 0, c.x - ux * thick * 0.35, c.y - uy * thick * 0.35, c.z + thick, 1]);
   }
   if (wood.damage > C.failDamage) { endCut(); result = 'none'; showNone(); return; } // 傷んだ顔は見せない
@@ -182,7 +182,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { snd
 let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => view && mode !== 'none' && repaint(), 120); });
 await setLang(lang, false); picker($('lang'), words); words(); paintSound(); document.fonts?.ready.then(() => { if (view && mode === 'title') repaint(); });
 try {
-  dpr = qs.get('q') === 'high' ? devicePixelRatio : Math.min(devicePixelRatio || 1, low ? 1.4 : 2); view = new View(cv); view.q = low ? 0 : 1; view.onrestore = () => wake(0.2); snd.setMuted(!on); view.yaw = 0.3; goTitle();
+  dpr = qs.get('q') === 'high' ? devicePixelRatio : Math.min(devicePixelRatio || 1, low ? 1.35 : 2); view = new View(cv, low); view.q = low ? 0 : 1; view.onrestore = () => wake(0.2); snd.setMuted(!on); view.yaw = 0.3; goTitle();
   await snd.load(k => { $('load').firstElementChild.style.transform = `scaleX(${k})`; }).catch(() => {}); // 音がそろってから始められるようにする
   loaded = true; wake();   $('load').hidden = true; $('start').hidden = false;
 } catch (e) { console.error(e); $('load').firstElementChild.hidden = true; $('load').lastElementChild.textContent = tr('nogl'); $('load').lastElementChild.removeAttribute('data-t'); }

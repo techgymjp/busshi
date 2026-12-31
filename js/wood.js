@@ -2,7 +2,7 @@
 // 中の形（env, T）は作った時に決まり、その後は二度と変えない。
 import { C } from './config.js';
 
-export const SX = 1.7, SY = 2.4, NX = 208, NY = 288, BACK = -0.72;
+export const SX = 1.7, SY = 2.4, NX = 256, NY = 360, BACK = -0.72;
 const DX = SX / (NX - 1), DY = SY / (NY - 1);
 const { exp, abs, min, max, sin, cos, hypot, sqrt } = Math;
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
@@ -18,6 +18,9 @@ function noise(x, y) {
   const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
   return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v;
 }
+
+// 小刀でそいだ、小さな面の集まり
+function facet(x, y) { const i = Math.floor(x), j = Math.floor(y); let a = 9; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const dx = i + p + hash(i + p, j + q) - x, dy = j + q + hash(i + p + 57, j + q + 13) - y; a = min(a, dx * dx + dy * dy); } return 0.5 - a; }
 
 export class Wood {
   constructor(seed) {
@@ -44,7 +47,7 @@ export class Wood {
     for (let j = 0, i = 0; j < NY; j++) for (let k = 0; k < NX; k++, i++) {
       const x = k * DX - SX / 2, y = j * DY - SY / 2, p = this.psi(x, y);
       this.shape(x, y, i);
-      this.H[i] = 0.013 * (noise(p * 9 + 40, y * 1.3 + seed % 97) - 0.5) + 0.03 * (noise(x * 1.6 + 9, y * 1.2 + seed % 89) - 0.5) + 0.004 * (noise(p * 46, y * 2.2) - 0.5);
+      this.H[i] = 0.012 * (noise(p * 7 + 40, y * 0.9 + seed % 97) - 0.5) + 0.03 * (noise(x * 1.5 + 9, y * 1.1 + seed % 89) - 0.5) + 0.0025 * (noise(p * 60, y * 2.2) - 0.5);
       if (this.zone[i] === 2) this.core++;
     }
     this.dirty = [0, NY - 1];
@@ -100,6 +103,7 @@ export class Wood {
       } else if (ear > 0) t -= 0.062 - 0.05 * smooth(0.055, 0.1, ear) * smooth(-0.62, -0.4, v);
       else if (body > 0 || neck > 0) t -= body > 0 ? 0.04 - 0.032 * g((abs(au - 0.1 - 0.5 * (-v - A) * 0.9 + 0.5) - 0.08) / 0.03) : 0.01;
     }
+    if (inside > 0) t += 0.0032 * facet(u * 9, v * 7);
     this.env[i] = e; this.T[i] = e - clamp(t, 0, 0.14);
     this.zone[i] = head > 0.03 ? 2 : inside > 0.01 ? 1 : 0;
   }
@@ -141,16 +145,17 @@ export class Wood {
     const w = C.bladeHalf, [ux, uy] = c.dir, W = c.was; let r = -9;
     for (let k = -2; k <= 2; k++) r = max(r, W[this.idx(c.x - uy * k * w * 0.36, c.y + ux * k * w * 0.36)]); // 刃は、下にある一番高い木に乗る
     c.ref = c.ref === null ? r : max(c.ref - C.dive * step, c.ref + (r - c.ref) * 0.16); // 下の木が急に低くなっても、刃はすぐには潜らない
-    const zb = c.ref - c.depth * smooth(-0.02, 0.12, c.len), half = step * 0.5 + max(DX, DY) * 0.75;
-    const bx = abs(uy) * w + abs(ux) * half, by = abs(ux) * w + abs(uy) * half;
+    const zb = c.ref - c.depth * smooth(-0.02, 0.12, c.len), half = step * 0.5 + max(DX, DY) * 0.75, edge = 1 + 0.36 * min(1, c.depth / 0.28), chat = 0.0018 * sin(c.len * 38 + sin(c.len * 9) * 1.5);
+    const bx = abs(uy) * w * edge + abs(ux) * half, by = abs(ux) * w * edge + abs(uy) * half;
     const i0 = max(0, Math.floor((c.x - bx + SX / 2) / DX)), i1 = min(NX - 1, Math.ceil((c.x + bx + SX / 2) / DX));
     const j0 = max(0, Math.floor((c.y - by + SY / 2) / DY)), j1 = min(NY - 1, Math.ceil((c.y + by + SY / 2) / DY));
     c.z = zb;
     for (let j = j0; j <= j1; j++) for (let k = i0; k <= i1; k++) {
       const x = k * DX - SX / 2 - c.x, y = j * DY - SY / 2 - c.y, a = x * ux + y * uy, b = (-x * uy + y * ux) / w;
-      if (abs(a) > half || abs(b) > 1) continue;
-      const i = j * NX + k, z = zb + C.bladeRound * b * b; if (z >= this.H[i] - 1e-4) continue;
-      c.volume += this.H[i] - z; c.area++; this.H[i] = z; this.fresh[i] = 1;
+      if (abs(a) > half || abs(b) > edge) continue;
+      // 刃の外側は、木が斜めにはがれた壁になる。底には刃のびびりが細かく残る
+      const i = j * NX + k, z = zb + (abs(b) < 1 ? chat : 0) + C.bladeRound * b * b + max(0, abs(b) - 1) * 0.8; if (z >= this.H[i] - 1e-4) continue;
+      if (abs(b) <= 1) { c.volume += this.H[i] - z; c.area++; } this.H[i] = z; this.fresh[i] = 1;
       if (!this.zone[i]) continue;
       if (z < this.T[i]) { // 顔の面より深い
         if (z < this.T[i] - C.scratch) { if (!this.hurt[i]) { this.hurt[i] = 1; if (this.zone[i] === 2) { this.nHurt++; if (this.rev[i]) this.nRev--; } } this.rev[i] = 0; }
@@ -187,7 +192,7 @@ export class Wood {
       const x = k * DX - SX / 2, y = j * DY - SY / 2, dx = x - cx, dy = y - cy; if (abs(dx) > R) continue;
       const al = (dx * gd[0] + dy * gd[1]) / R, ac = (dx * gd[1] - dy * gd[0]) / (w * 0.85), f = 1 - al * al - ac * ac; if (f <= 0) continue;
       const m = noise(this.psi(x, y) * 62, y * 4 + this.strokes * 7), i = j * NX + k;
-      const up = max(0, m - 0.4) * 0.2 * Math.sqrt(f); if (up <= 0) continue;
+      const up = max(0, m - 0.4) * 0.1 * Math.sqrt(f); if (up <= 0) continue;
       this.H[i] += up; if (m > 0.6) this.fresh[i] = max(this.fresh[i], smooth(0.6, 0.75, m) * smooth(0, 0.3, f));
     }
     this.touch(j0, j1);

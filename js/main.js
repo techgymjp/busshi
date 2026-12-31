@@ -43,7 +43,8 @@ function frame(now) {
   if (idle && low && last && now - last < 30) { raf = requestAnimationFrame(frame); return; } // 眺めるだけの時は 30 コマ
   const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016, raw = last ? now - last : 16; last = now; clock += dt; busy -= dt;
   if (!qs.get('q') && !idle) { slow = raw > 26 ? slow + 1 : Math.max(0, slow - 0.5); if (slow > 14 && dpr > 0.8) { slow = 0; dpr = Math.max(0.75, dpr * 0.8); view.q = 0; layout(); } } // 重い端末では解像度を下げる
-  view.fine(false); inFrame = true; tick(dt); inFrame = false; if (away(mode)) return; view.render(); frames++; // 1 コマの中から次のコマを二重に予約しない
+  view.fine(false); inFrame = true; try { tick(dt); } catch (e) { console.error(e); view.chips = view.chips.filter(c => !c.world); busy = Math.max(busy, 0.3); } inFrame = false; if (away(mode)) return; view.render(); frames++; // どこかで間違いが起きても、描くのを止めない
+  // 1 コマの中から次のコマを二重に予約しない
   if (busy > 0 && !raf) raf = requestAnimationFrame(frame); else if (!raf) still = setTimeout(refine, 150);
 }
 
@@ -87,7 +88,7 @@ const buzz = n => { try { navigator.vibrate?.(n); } catch { /* 振動しない�
 function setTool(x, y, z, d) { // 刃先が (x,y,z)。柄は進む向きの反対へ倒す
   const c = 0.52, s = 0.854, X = [d[1], -d[0], 0], q = wood.blade / C.bladeHalf, Y = [-d[0] * c, -d[1] * c, s], Z = [X[1] * Y[2] - X[2] * Y[1], X[2] * Y[0] - X[0] * Y[2], X[0] * Y[1] - X[1] * Y[0]], k = 0.8;
   view.tool = new Float32Array([X[0] * q, X[1] * q, 0, 0, Y[0] * k, Y[1] * k, Y[2] * k, 0, ...Z, 0, x, y, z, 1]);
-  if (wood.solid) { const M = view.M, t = view.tool; for (const c of [0, 4, 8]) { const v = [t[c], t[c + 1], t[c + 2]]; for (let i = 0; i < 3; i++) t[c + i] = M[i * 4] * v[0] + M[i * 4 + 1] * v[1] + M[i * 4 + 2] * v[2]; } } // どこを彫る時も、刃は手前から当てる
+  if (wood.solid) { const M = view.M, t = view.tool; if (view.zoom) for (let i = 0; i < 11; i++) t[i] /= view.zoom.k; /* 顔に寄っても、のみが顔を隠さない大きさに */ for (const c of [0, 4, 8]) { const v = [t[c], t[c + 1], t[c + 2]]; for (let i = 0; i < 3; i++) t[c + i] = M[i * 4] * v[0] + M[i * 4 + 1] * v[1] + M[i * 4 + 2] * v[2]; } } // どこを彫る時も、刃は手前から当てる
 }
 function gauge(on) { // 刃がどこまで入ったか。指で隠れない所に出す
   const e = $('depth'); e.style.opacity = on ? 1 : 0; if (!on) return;
@@ -307,7 +308,7 @@ function up(e, cancel) {
   if (P.kind === 'hold') { view.tool = null; gauge(false); if (!cancel && performance.now() - P.t < C.tapTime) tap(P.target); P.kind = ''; } else if (P.kind !== 'carve') { if (P.kind === 'tap') { view.tool = null; keepJob(); } P.kind = ''; }
   wake();
 }
-cv.addEventListener('pointerup', e => up(e)); cv.addEventListener('pointercancel', e => up(e, true)); cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerup', e => up(e)); cv.addEventListener('pointercancel', e => up(e, true)); cv.addEventListener('lostpointercapture', e => up(e, true)); /* 離した知らせが来ない時も、次の指を受け付ける */ cv.addEventListener('contextmenu', e => e.preventDefault());
 function tap(p) { const k = wood.tap(p[0], p[1]); snd.tap(k); view.rip = [p[0], p[1], 0.17 * (0.024 / 0.17) ** k, 1]; if (hintStep === 1) { hintStep = 2; hint(); } wake(1); }
 addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d && mode === 'split' && e.target.tagName !== 'SELECT') { aim = clamp(aim + d * 0.012, -0.4, 0.4); placeWedge(); e.preventDefault(); return; }
   if (!d || mode !== 'play' || e.target.tagName === 'SELECT') return; view.yaw = around() ? view.yaw + d * 0.07 : clamp(view.yaw + d * 0.07, -1.05, 1.05); e.preventDefault(); wake(); });

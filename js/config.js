@@ -71,6 +71,8 @@ export const C = {
 
   helperMax: 2,         // 寄木造りで、弟子に渡せる材の数
 
+  titleStatue: 'senju', // 題名の画面に置く像。彫り上がった姿で置く
+
   // BGM
   musicVolume: 0.6,     // 曲の大きさ
   musicDuck: { ten: 0.12, cut: 0.6, body: 0.32, face: 0.24, title: 0.3, end: 0.5 }, // 木をたたく時、削る時に、曲をこの割合まで下げる。音を聞き分ける場面ほど小さく

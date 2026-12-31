@@ -32,8 +32,8 @@ function repaint() { // 工房の絵は、木の置き場所に合わせて描�
 function setMode(m) { mode = m; stage.dataset.mode = m; $('end').hidden = m !== 'end' && m !== 'none' && m !== 'look'; for (const p of PAGES) $(p).hidden = m !== p; $('strike').hidden = $('wedge').hidden = m !== 'split'; stage.classList.toggle('bare', wood?.limit > 90); $('links').hidden = true; if (!away(m)) repaint(); }
 const PAGES = ['shelf', 'craft', 'pick'], away = m => m === 'none' || PAGES.includes(m); // 木を描かない画面
 // 動きがある間だけ描く。止まっている間は電池を使わない
-function wake(sec = 0.3) { busy = Math.max(busy, sec); clearTimeout(still); if (!raf && !inFrame && !document.hidden) { last = 0; raf = requestAnimationFrame(frame); } }
-let still = 0; const refine = () => { if (raf || away(mode) || document.hidden || P.id !== null) return; view.fine(true, view.hi); view.render(); }; // 手が止まったら、最高画質で 1 枚だけ描き直す
+function wake(sec = 0.3) { busy = Math.max(busy, sec); clearTimeout(still); if (wood && !raf && !inFrame && !document.hidden) { last = 0; raf = requestAnimationFrame(frame); } }
+let still = 0; const refine = () => { if (!wood || raf || away(mode) || document.hidden || P.id !== null) return; view.fine(true, view.hi); view.render(); }; // 手が止まったら、最高画質で 1 枚だけ描き直す
 let slow = 0, inFrame = false;
 function frame(now) {
   raf = 0; if (away(mode) || document.hidden) return;
@@ -267,12 +267,14 @@ function demo() { // 題名の画面に置く像。上は彫り上がり、台�
   for (let i = 0; i < w.L.length; i++) if (w.ins[i]) { const p = w.posOf(i), q = clamp((-0.30 + p[0] * 0.55 - p[1]) / 0.34 + 0.05 * Math.sin(p[0] * 23 + p[1] * 9), 0, 1); w.L[i] *= 0.05 + 0.95 * q * q * (3 - 2 * q); }
   w.all(); return w;
 }
+const titleWood = () => { const m = got(C.titleStatue); return m && new Solid(m, 5).stand(true).clean(); }; // 題名の画面に置く、彫り上がった像。形が読めない時だけ、上の demo を使う
 let looking = null, photo = null, turn = 0, demoWood, loaded = false;
-function goTitle() { reset(); job = null; course = 'free'; turn = 0; wood = demoWood ??= demo(); view.setWood(wood); stage.classList.remove('light'); setMode('title'); hushed(); $('toShelf').hidden = !shelf.all().length; $('daily').textContent = tr('daily') + (dailyState().r ? ' ✓' : ''); }
+function goTitle() { reset(); job = null; course = 'free'; turn = 0; wood = demoWood ??= loaded ? titleWood() || demo() : null; if (wood) view.setWood(wood); stage.classList.remove('light'); setMode('title'); hushed(); $('toShelf').hidden = !shelf.all().length; $('daily').textContent = tr('daily') + (dailyState().r ? ' ✓' : ''); }
 
 // ---------------- 操作 ----------------
 const cv = $('view');
 cv.addEventListener('pointerdown', e => {
+  if (!wood) return; // 題名の像を読んでいる間
   if (P.id !== null || e.button > 0 || away(mode) || mode === 'spin' || halve || pan || wood.from) return; snd.wake(); $('links').hidden = true;
   if (P.kind === 'carve') return; // 前の一刀が終わるのを待つ
   try { cv.setPointerCapture(e.pointerId); } catch { /* 続ける */ }
@@ -282,7 +284,7 @@ cv.addEventListener('pointerdown', e => {
   else if (wood.free && mode === 'play') { const i = p && !wood.solid && wood.on(p[0], p[1]) && wood.idx(p[0], p[1]); if (p && wood.on(p[0], p[1]) && (!wood.stage || wood.solid || wood.M[i] >= 0.5)) { P.kind = 'tap'; P.first = true; P.target = null; knock(); } else P.kind = 'turn'; }
   else if (p && wood.on(p[0], p[1]) && wood.strokes < wood.limit) { P.kind = 'hold'; P.target = p; } else if (mode === 'split') { P.kind = 'aim'; P.aim = aim; } else { const q = mode === 'look' && view.pick(x, y); P.kind = q && wood.on(q[0], q[1]) ? 'light' : 'turn'; } wake();
 });
-const around = () => wood.free && (mode !== 'play' || wood instanceof Statue); // 全身の像は、後ろまで回せる
+const around = () => wood?.free && (mode !== 'play' || wood instanceof Statue); // 全身の像は、後ろまで回せる
 cv.addEventListener('pointermove', e => {
   if (e.pointerId !== P.id) return; P.x = e.clientX; P.y = e.clientY; const dx = P.x - P.sx, dy = P.y - P.sy;
   if (P.kind === 'aim') { aim = clamp(P.aim + dx * 0.0022, -0.4, 0.4); placeWedge(); }
@@ -349,8 +351,9 @@ let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() 
 await setLang(lang, false); picker($('lang'), words); words(); paintSound(); document.fonts?.ready.then(() => { if (view && mode === 'title') repaint(); });
 try {
   dpr = qs.get('q') === 'high' ? devicePixelRatio : Math.min(devicePixelRatio || 1, low ? 1.35 : 2); view = new View(cv, low); view.q = low ? 0 : 1; view.onrestore = () => wake(0.2); snd.setMuted(!on); view.yaw = 0.3; goTitle();
+  const lead = loadSolid(C.titleStatue).catch(() => {}).then(() => { if (demoWood) { if (got(C.titleStatue) && !demoWood.solid) demoWood = null; return; } demoWood = titleWood() || demo(); if (mode === 'title') { wood = demoWood; turn = 0; view.setWood(wood); wake(); } });
   await snd.load(k => { $('load').firstElementChild.style.transform = `scaleX(${k})`; }).catch(() => {}); // 音がそろってから始められるようにする
-  loaded = true; wake(); readAhead(); // 立体の像の形は、題名を見ている間に読む
+  loaded = true; wake(); lead.then(readAhead); // 立体の像の形は、題名を見ている間に読む
    $('load').hidden = true; $('start').hidden = false;
 } catch (e) { console.error(e); $('load').firstElementChild.hidden = true; $('load').lastElementChild.textContent = tr('nogl'); $('load').lastElementChild.removeAttribute('data-t'); }
 if (qs.has('debug')) window.__b = { get wood() { return wood; }, view, C, get mode() { return mode; }, finish, P, get tilt() { return tilt; }, get aim() { return aim; }, get job() { return job; }, get pan() { return pan; }, get frames() { return frames; } };

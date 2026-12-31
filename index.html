@@ -2,21 +2,21 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>木の中の仏 / The Buddha Inside the Wood</title>
+<title>仏師 ― 木の中の仏を彫る / Buddha Sculptor</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="木の中に、もういる。木目を読み、音を聞き、十刀で仏の顔を彫り出す3Dゲーム。">
+<meta name="description" content="仏像を彫る3Dゲーム。木目を読み、音を聞き、木の中の仏を彫り出す。一木造り、寄木造り、玉眼まで。">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="テックジム">
 <meta property="og:url" content="https://techgymjp.github.io/busshi/">
-<meta property="og:title" content="木の中の仏 / The Buddha Inside the Wood">
-<meta property="og:description" content="木の中に、もういる。木目を読み、音を聞き、十刀で仏の顔を彫り出す3Dゲーム。">
+<meta property="og:title" content="仏師 ― 木の中の仏を彫る / Buddha Sculptor">
+<meta property="og:description" content="仏像を彫る3Dゲーム。木目を読み、音を聞き、木の中の仏を彫り出す。一木造り、寄木造り、玉眼まで。">
 <meta property="og:image" content="https://techgymjp.github.io/busshi/images/ogp.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="木の板から半分だけ現れた、仏の顔">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="木の中の仏 / The Buddha Inside the Wood">
-<meta name="twitter:description" content="木の中に、もういる。木目を読み、音を聞き、十刀で仏の顔を彫り出す3Dゲーム。">
+<meta name="twitter:title" content="仏師 ― 木の中の仏を彫る / Buddha Sculptor">
+<meta name="twitter:description" content="仏像を彫る3Dゲーム。木目を読み、音を聞き、木の中の仏を彫り出す。一木造り、寄木造り、玉眼まで。">
 <meta name="twitter:image" content="https://techgymjp.github.io/busshi/images/ogp.jpg">
 <meta name="theme-color" content="#4b3324">
 <link rel="icon" href="images/icon.png">
@@ -39,11 +39,11 @@
   </header>
 
   <section id="title">
-    <h1 data-t="title">木の中の仏</h1>
+    <h1><span data-t="title">仏師</span><small data-t="sub">木の中の仏を彫る</small></h1>
     <div class="foot">
       <div id="load"><i></i><span data-t="loading">音を用意しています</span></div>
       <button id="start" class="btn" data-t="start" hidden>彫る</button>
-      <div class="row"><button id="daily" class="btn sub" data-t="daily"></button><button id="ichi" class="btn sub" data-t="ichi"></button></div>
+      <div class="row"><button id="daily" class="btn sub" data-t="daily"></button><button id="toCraft" class="btn sub" data-t="craft"></button></div>
       <div class="row"><a id="how" class="link" href="howto.html" data-t="how">遊び方</a><button id="toShelf" class="link" data-t="shelf" hidden>棚</button></div>
     </div>
   </section>
@@ -58,14 +58,33 @@
     <div class="foot">
       <button id="more" class="btn" data-t="more"></button>
       <button id="flip" class="btn" data-t="flip" hidden></button>
+      <button id="split" class="btn" data-t="split" hidden></button>
+      <button id="gaze" class="btn" data-t="eyes" hidden></button>
+      <button id="join" class="btn" data-t="join" hidden></button>
       <button id="next" class="btn" data-t="next"></button>
       <div class="row"><button id="share" class="btn sub" data-t="share"></button><button id="down" class="btn sub" data-t="down" hidden></button><button id="toShelf2" class="btn sub" data-t="shelf"></button><button id="top" class="btn sub" data-t="top"></button></div>
       <div id="links" hidden><a id="shX" target="_blank" rel="noopener">X</a><a id="shLine" target="_blank" rel="noopener">LINE</a><a id="shFb" target="_blank" rel="noopener">Facebook</a><button id="shCopy" data-t="copy"></button><a id="shImg" download="busshi.jpg" data-t="image"></a></div>
     </div>
   </section>
 
-  <section id="shelf" hidden>
-    <div class="bar"><h2 data-t="shelf"></h2><button id="leave" class="btn sub" data-t="top"></button></div>
+  <div id="wedge" hidden><svg viewBox="0 0 60 400" aria-hidden="true"><path d="M30 62V900" stroke="#fbeed6" stroke-width="2.500" stroke-dasharray="3 9" stroke-linecap="round"/><path d="M17 0h26l-8 62h-10z" fill="#9aa0a3" stroke="#2a1a10" stroke-width="2"/></svg></div>
+  <button id="strike" class="btn" data-t="strike" hidden></button>
+
+  <section id="craft" class="page" hidden>
+    <div class="bar"><h2 data-t="craft"></h2><button class="btn sub leave" data-t="top"></button></div>
+    <div id="crafts"></div>
+    <p class="note" data-t="mix"></p>
+  </section>
+
+  <section id="pick" class="page" hidden>
+    <div class="bar"><h2 data-t="yose"></h2><button class="btn sub leave" data-t="top"></button></div>
+    <p data-t="pick"></p>
+    <div id="parts"></div>
+    <button id="go" class="btn" data-t="start"></button>
+  </section>
+
+  <section id="shelf" class="page" hidden>
+    <div class="bar"><h2 data-t="shelf"></h2><button id="leave" class="btn sub leave" data-t="top"></button></div>
     <p id="empty" data-t="empty"></p>
     <div id="statues"></div>
   </section>

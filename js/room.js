@@ -3,7 +3,12 @@
 let cv, g, chips = [];
 export function draw(canvas, view, winY) {
   cv = canvas; const d = view.hi; cv.width = Math.round(view.w * d); cv.height = Math.round(view.h * d); g = cv.getContext('2d');
-  const was = view.sharp; view.fine(true, d); view.room(winY); g.drawImage(view.cv, 0, 0, cv.width, cv.height); view.fine(was, d); if (chips.length) put(view, chips);
+  const was = view.sharp; view.fine(true, d); view.room(winY); g.drawImage(view.cv, 0, 0, cv.width, cv.height); soften(view); view.fine(was, d); if (chips.length) put(view, chips);
+}
+// 奥の壁は、少しだけぼかす（写真と同じく、手前の木にピントを合わせる）
+function soften(view) {
+  const y = Math.round(view.project(0, -1.2, -3.6)[1] * cv.height / view.h); if (y < 8) return; const k = cv.width / view.w, f = Math.max(1.4, 1.7 * k), t = document.createElement('canvas'), x = t.getContext('2d'); t.width = Math.ceil(cv.width / f); t.height = Math.ceil(y / f);
+  x.imageSmoothingQuality = 'high'; x.drawImage(cv, 0, 0, cv.width, y, 0, 0, t.width, t.height); g.imageSmoothingQuality = 'high'; g.save(); g.beginPath(); g.rect(0, 0, cv.width, y); g.clip(); [[0, 0], [0.6, 0.35], [-0.6, -0.35]].forEach(([a, b], i) => { g.globalAlpha = 1 / (i + 1); g.drawImage(t, a * f, b * f, cv.width, y); }); g.restore();
 }
 function put(view, list) {
   const k = cv.width / view.w; g.save(); g.scale(k, k);

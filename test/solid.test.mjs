@@ -13,7 +13,10 @@ const only = process.argv.slice(2); assert(only.every(k => SOLIDS[k])); for (con
   const good = carve(new Solid(b.mesh, 5, b).stand(true), 0.85, 0), back = good.L.reduce((n, l, i) => n + (m.N[i * 3 + 2] < -0.7 && l < 0.01), 0); console.log(k, 'よく聞く', good.done.toFixed(2), good.odd.toFixed(3)); assert(good.done > 0.6 && good.odd < 0.08); assert(back > 500, '後ろも彫れる');
   const bad = carve(new Solid(b.mesh, 5, b).stand(true), 9, 4); console.log(k, '聞かない', bad.odd.toFixed(3)); assert(bad.odd > 0.4 && bad.odd > good.odd * 5);
   for (let i = 0; i < bad.W.length; i += 3) assert(Math.hypot(bad.W[i], bad.W[i + 1], bad.W[i + 2]) < C.warpMax * 1.3); assert(bad.D.every(d => d <= C.overMax * 1.3)); // ゆがんでも、壊れはしない
-  good.part = 1; carve(good, 0.85, 0); console.log(k, '顔', good.done.toFixed(2), good.odd.toFixed(3)); assert(good.done > 0.9 && good.odd < 0.12);
+  // 彫り残しや叩きすぎが、針のようなとげにならない（半跏は、前に彫られた像の形を守るため計算が前のまま）
+  const thorn = (s, t) => { const g = m.next; if (!g) return; const dev = (A, i) => { const n = g.at[i + 1] - g.at[i]; let v = [0, 0, 0]; for (let j = g.at[i]; j < g.at[i + 1]; j++) for (let c = 0; c < 3; c++) v[c] += A[g.to[j] * 3 + c] / n; return Math.hypot(...v.map((q, c) => q - A[i * 3 + c])); }; let top = 0, n = 0; for (let i = 0; i < m.n; i++) if (m.skull[i]) { const e = dev(s.pos, i) - dev(m.P, i); top = Math.max(top, e); if (e > 0.012) n++; } console.log(k, 'とげ', t, n, top.toFixed(3)); assert(t === 'よく聞く' ? top < 0.02 && n < 10 : top < 0.045 && n < 60, 'とげがある'); };
+  bad.part = 1; carve(bad, 9, 2); thorn(bad, '聞かない');
+  good.part = 1; carve(good, 0.85, 0); thorn(good, 'よく聞く'); console.log(k, '顔', good.done.toFixed(2), good.odd.toFixed(3)); assert(good.done > 0.9 && good.odd < 0.12);
   const id = shelf.add(good, 'x', '', { b: 2, l: [shelf.pack(b.log), shelf.pack3(good.logs[0]), shelf.pack3(good.logs[1])] }), r = shelf.rebuild(shelf.get(id)); assert(id && r.kind === k); assert(r.pos.every((v, i) => Math.abs(v - good.pos[i]) < 1e-6), '棚の像がちがう'); assert(r.nor.every((v, i) => Math.abs(v - good.nor[i]) < 40)); console.log('棚の大きさ', localStorage.d['busshi.shelf']?.length);
 }
 console.log('ok');

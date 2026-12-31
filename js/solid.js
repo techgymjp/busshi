@@ -44,7 +44,10 @@ export function parse(name, b) {
   let far = 0; for (let i = 2; i < P.length; i += 3) far = max(far, Math.abs(P[i] - MIDZ));
   // となりの点の表。半跏は、前に彫られた像の形を変えないため、使わない
   let next = null; if (name !== 'hanka') { const at = new Uint32Array(n + 1); for (let i = 0; i < n; i++) at[i + 1] = at[i] + deg[i]; const to = new Uint16Array(at[n]), w = at.slice(); for (let i = 0; i < t; i += 3) for (let c = 0; c < 3; c++) { const v = ix[i + c]; to[w[v]++] = ix[i + (c + 1) % 3]; to[w[v]++] = ix[i + (c + 2) % 3]; } next = { at, to };
-    for (let k = 0; k < 14; k++) { const o = mark.slice(); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { let v = o[i * 3 + c]; for (let j = at[i]; j < at[i + 1]; j++) v += o[to[j] * 3 + c]; mark[i * 3 + c] = v / (1 + at[i + 1] - at[i]); } unit(mark); } } // 細かい粒の先では、ならした形の向きが乱れて、木がとげのように見える。向きもならす
+    for (let k = 0; k < 14; k++) { const o = mark.slice(); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { let v = o[i * 3 + c]; for (let j = at[i]; j < at[i + 1]; j++) v += o[to[j] * 3 + c]; mark[i * 3 + c] = v / (1 + at[i + 1] - at[i]); } unit(mark); }
+    // 顔の範囲から漏れた点は、彫れずにとげになる。まわりが顔なら、顔に入れる
+    for (let k = 0; k < 6; k++) { const o = skull.slice(); for (let i = 0; i < n; i++) if (!o[i]) { let v = 0; for (let j = at[i]; j < at[i + 1]; j++) v += o[to[j]]; if (v * 2 > at[i + 1] - at[i]) skull[i] = 1; } }
+    next.rim = even(Float32Array.from(skull), 8).map(v => smooth(0.5, 0.95, v)); } // 細かい粒の先では、ならした形の向きが乱れて、木がとげのように見える。向きもならす
   return { name, n, next, deep: max(DEEP, far + MIDZ + 0.01), flex, sink, P, N, Q: A, NQ: mark, G: unit(G), area, ao, th, skull, ix, face: SOLIDS[name] };
 }
 function facing(P, ix, G, area) { for (let i = 0; i < ix.length; i += 3) { const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3, x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2], u = P[c] - P[a], v = P[c + 1] - P[a + 1], w = P[c + 2] - P[a + 2], n = y * w - z * v, m = z * u - x * w, o = x * v - y * u; for (const k of [a, b, c]) { G[k] += n; G[k + 1] += m; G[k + 2] += o; } if (area) { const s = hypot(n, m, o) / 6; area[a / 3] += s; area[b / 3] += s; area[c / 3] += s; } } }
@@ -76,8 +79,8 @@ export class Solid extends Statue {
   posOf(i) { return [this.pos[i * 3], this.pos[i * 3 + 1], this.pos[i * 3 + 2]]; }
   // 残りの木・へこみ・ずれから、点の置き場所を決める。木が残っている間は、ならした形に近い
   put(i) {
-    const { P, N, Q, NQ } = this.mesh, l = this.L[i], k = smooth(0.004, 0.034, l), a = i * 3, d = this.D[i]; let e = 1; if (this.t < 1) e = this.t * this.t * (3 - 2 * this.t);
-    for (let c = 0; c < 3; c++) { const p = a + c, n = N[p] + (NQ[p] - N[p]) * k; this.pos[p] = P[p] + (Q[p] - P[p]) * k + n * l - NQ[p] * d + this.W[p]; }
+    const { P, N, Q, NQ, next } = this.mesh, l = this.L[i], k = smooth(0.004, 0.034, l), kn = next ? smooth(0, 0.006, l) : k, a = i * 3, d = this.D[i]; let e = 1; if (this.t < 1) e = this.t * this.t * (3 - 2 * this.t);
+    for (let c = 0; c < 3; c++) { const p = a + c, n = N[p] + (NQ[p] - N[p]) * kn; this.pos[p] = P[p] + (Q[p] - P[p]) * k + n * l - NQ[p] * d + this.W[p]; }
     if (e < 1) { const z = this.pos[a + 2] - MIDZ; this.pos[a + 2] = MIDZ + z + (Math.sign(NQ[a + 2] || 1) * (-MIDZ + this.mesh.deep) - z) * (1 - e) * 0.9; }
   }
   // 面の向き。変わった点のまわりだけ求め直す
@@ -114,13 +117,17 @@ export class Solid extends Statue {
     for (let r = 0, a = 0; r < 3; r++) { const m = T.length; for (; a < m; a++) for (let j = g.at[T[a]]; j < g.at[T[a] + 1]; j++) { const i = g.to[j]; if (!U[i] && this.mine(i)) { U[i] = F[i] = 1; T.push(i); } } }
     for (let r = 0; r < 4; r++) for (const i of T) { let s = 0; for (let j = g.at[i]; j < g.at[i + 1]; j++) s += L[g.to[j]]; const v = s / (g.at[i + 1] - g.at[i] || 1) + 0.0006; if (L[i] > v) L[i] = max(v, min(L[i], this.low(i))); }
     for (const i of T) U[i] = 0;
+    // となりとの段差が急になりすぎないように、残りの木をなだらかに落とす
+    const P = this.mesh.P; for (let q = 0; q < T.length; q++) { const a = T[q]; U[a] = 0; for (let j = g.at[a]; j < g.at[a + 1]; j++) { const i = g.to[j]; if (!this.mine(i)) continue; const v = max(this.low(i), L[a] + 0.9 * hypot(P[a * 3] - P[i * 3], P[a * 3 + 1] - P[i * 3 + 1], P[a * 3 + 2] - P[i * 3 + 2]) + 0.001); if (L[i] > v) { L[i] = v; if (!U[i]) { U[i] = F[i] = 1; T.push(i); } } } }
   }
   // もう木のない所を続けて叩くと、へこみながら、決まった向きへ少しずつずれていく。1、2 回なら何も起きない
   press(x, y, z, o, r) {
     const s = this.spot; if (o < 0.55) { this.spot = null; return 0; } if (!s || hypot(x - s.x, y - s.y, z - s.z) > r * 0.5) { const v = 6 * noise(x * 1.9 + z * 1.3 + this.seed % 23, y * 1.9 + 5), u = 6 * noise(y * 1.7 + 40, z * 1.9 + x); this.spot = { x, y, z, n: 1, v: this.along(x, y, z, r, [cos(v) * cos(u), sin(v), cos(v) * sin(u)]) }; return 0; }
-    const g = min(1.6, (++s.n - C.overFree) * 0.5); if (g <= 0) return 0; const R = r * 1.9, q = this.pos, k = r / C.tapSize;
-    for (let i = 0, a = 0; i < this.mesh.n; i++, a += 3) { const e = ((q[a] - x) ** 2 + (q[a + 1] - y) ** 2 + (q[a + 2] - z) ** 2) / (R * R); if (e >= 1 || !this.mine(i)) continue; const f = (1 - e) ** 2 * this.flex[i] * g; let l = 0; for (let c = 0; c < 3; c++) { this.W[a + c] += s.v[c] * C.overWarp * k * f; l += this.W[a + c] ** 2; } l = sqrt(l); if (l > C.warpMax * k) for (let c = 0; c < 3; c++) this.W[a + c] *= C.warpMax * k / l;
-      const b = max(0, 1 - e * 2.2); if (b) this.D[i] = min(C.overMax * k, this.mesh.sink[i], this.D[i] + C.overSink * k * g * b * this.flex[i]); this.hitv[i] = 1; this.hits.push(i); } return g;
+    const g = min(1.6, (++s.n - C.overFree) * 0.5); if (g <= 0) return 0; const R = r * 1.9, q = this.pos, k = r / C.tapSize, N = this.mesh.next, V = N ? this.W : null, rim = N && this.part ? N.rim : null; const [k0, k1] = this.sizes.map(v => v / C.tapSize); // 顔のずれの限りは、体を彫る間も顔の大きさに合わせる
+   
+    if (N) { let b = 9, h = 0; for (let i = 0, a = 0; i < this.mesh.n; i++, a += 3) { const e = (q[a] - x) ** 2 + (q[a + 1] - y) ** 2 + (q[a + 2] - z) ** 2; if (e < b) { b = e; h = a; } } x -= V[h]; y -= V[h + 1]; z -= V[h + 2]; } // ずれる前の形の上で測る。となりの点が、別々にずれてとがらないように
+    for (let i = 0, a = 0; i < this.mesh.n; i++, a += 3) { const e = (V ? (q[a] - V[a] - x) ** 2 + (q[a + 1] - V[a + 1] - y) ** 2 + (q[a + 2] - V[a + 2] - z) ** 2 : (q[a] - x) ** 2 + (q[a + 1] - y) ** 2 + (q[a + 2] - z) ** 2) / (R * R); if (e >= 1 || !this.mine(i)) continue; const f = (1 - e) ** 2 * this.flex[i] * g * (rim ? rim[i] : 1); const kk = V ? k0 + (k1 - k0) * N.rim[i] : k, cap = C.warpMax * kk; let l = 0; for (let c = 0; c < 3; c++) { this.W[a + c] += s.v[c] * C.overWarp * k * f; l += this.W[a + c] ** 2; } l = sqrt(l); if (l > cap) for (let c = 0; c < 3; c++) this.W[a + c] *= cap / l;
+      const b = max(0, 1 - e * 2.2); if (b) this.D[i] = min(C.overMax * kk, this.mesh.sink[i], this.D[i] + C.overSink * k * g * b * this.flex[i]); this.hitv[i] = 1; this.hits.push(i); } return g;
   }
   // 叩いた所の面に沿う向きへ直す。まわりの木は、そろって同じ向きへずれる
   along(x, y, z, r, v) { const q = this.pos, { NQ } = this.mesh, m = [0, 0, 0]; for (let i = 0, a = 0; i < this.mesh.n; i++, a += 3) if ((q[a] - x) ** 2 + (q[a + 1] - y) ** 2 + (q[a + 2] - z) ** 2 < r * r) for (let c = 0; c < 3; c++) m[c] += NQ[a + c]; const l = hypot(...m) || 1, d = (v[0] * m[0] + v[1] * m[1] + v[2] * m[2]) / l * 0.8; return v.map((e, c) => e - m[c] / l * d); }

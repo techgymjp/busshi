@@ -32,7 +32,7 @@ export function kindOf(seed) { let q = rng(seed ^ 0x2545F491)(); for (const [k, 
 
 export class Wood {
   constructor(seed) {
-    this.seed = seed; this.kind = kindOf(seed); this.log = []; const r = rng(seed), R = (a, b) => a + (b - a) * r();
+    this.seed = seed; this.kind = kindOf(seed); this.log = []; this.limit = C.strokes; this.fail = C.failDamage; this.blade = C.bladeHalf; const r = rng(seed), R = (a, b) => a + (b - a) * r();
     this.face = {
       cx: R(-0.21, 0.21), cy: R(-0.02, 0.26), s: R(0.46, 0.53), asp: R(1.26, 1.42), rot: R(-0.09, 0.09), bury: C.buryMin + (C.buryMax - C.buryMin) * split(this.lean(R(-1, 1))),
       brow: R(0, 1), eyeW: R(0.2, 0.27), eyeY: R(0.02, 0.1), tilt: R(-0.12, 0.2), open: R(0.7, 1.2), nose: R(0.8, 1.3), noseL: R(0.2, 0.34), smile: R(0.05, 0.75), mouthW: R(0.2, 0.31),
@@ -205,7 +205,7 @@ export class Wood {
     return null;
   }
   stamp(c, step) {
-    const w = C.bladeHalf, [ux, uy] = c.dir, W = c.was; let r = -9;
+    const w = this.blade, [ux, uy] = c.dir, W = c.was; let r = -9;
     for (let k = -2; k <= 2; k++) r = max(r, W[this.idx(c.x - uy * k * w * 0.36, c.y + ux * k * w * 0.36)]); // 刃は、下にある一番高い木に乗る
     c.ref = c.ref === null ? r : max(c.ref - C.dive * step, c.ref + (r - c.ref) * 0.16); // 下の木が急に低くなっても、刃はすぐには潜らない
     const zb = c.ref - c.depth * smooth(-0.02, 0.12, c.len), half = step * 0.5 + max(DX, DY) * 0.75, edge = 1 + 0.36 * min(1, c.depth / 0.28), chat = 0.0018 * sin(c.len * 38 + sin(c.len * 9) * 1.5);
@@ -253,7 +253,7 @@ export class Wood {
   posOf(i) { return [(i % NX) * DX - SX / 2, (i / NX | 0) * DY - SY / 2, this.H[i]]; }
   // 逆目。刃の先の木が、木目に沿ってささくれる
   splinter(c, gd, n) {
-    const w = C.bladeHalf, R = w * 1.3, cx = c.x + n[0] * 0.03, cy = c.y + n[1] * 0.03;
+    const w = this.blade, R = w * 1.3, cx = c.x + n[0] * 0.03, cy = c.y + n[1] * 0.03;
     const j0 = Math.floor((cy - R + SY / 2) / DY), j1 = Math.ceil((cy + R + SY / 2) / DY);
     for (let j = max(0, j0); j <= min(NY - 1, j1); j++) for (let k = 0; k < NX; k++) {
       const x = k * DX - SX / 2, y = j * DY - SY / 2, dx = x - cx, dy = y - cy; if (abs(dx) > R) continue;
@@ -270,7 +270,26 @@ export class Wood {
   get damage() { return this.nHurt / this.core; }
   // 終わった時の結果
   verdict() {
-    if (this.damage > C.failDamage || this.revealed < C.noneReveal) return 'none';
+    if (this.damage > this.fail || this.revealed < C.noneReveal) return 'none';
     return this.revealed + this.damage < C.doneReveal ? 'still' : 'found';
   }
+}
+
+// 一木造りの裏側。表を彫り上げた木を裏返し、中をくり抜く。
+// ここでの env は「ちょうどよい厚みの壁の内側」、T は「これより深いと穴が開く」面。どちらも表の形から決まり、動かない
+export class Hollow extends Wood {
+  static from(front) {
+    const w = Object.create(Hollow.prototype), n = NX * NY, f = { ...front.face, cx: -front.face.cx, rot: -front.face.rot };
+    Object.assign(w, { seed: front.seed, kind: front.kind, log: [], limit: C.hollowStrokes, fail: C.holeDamage, blade: C.hollowBlade, face: f, phase: front.phase, decoy: [-front.decoy[0], front.decoy[1]], H: new Float32Array(n), env: new Float32Array(n), T: new Float32Array(n), zone: new Uint8Array(n), fresh: new Float32Array(n), rev: new Float32Array(n), hurt: new Uint8Array(n), wait: new Float32Array(n), flaking: [], core: 0, nRev: 0, nHurt: 0, strokes: 0, cut: null, dirty: [0, NY - 1] });
+    for (let j = 0, i = 0; j < NY; j++) for (let k = 0; k < NX; k++, i++) {
+      const x = k * DX - SX / 2, y = j * DY - SY / 2, p = w.psi(x, y), t = front.env[j * NX + NX - 1 - k] - 0.13 - BACK; // t: 裏の面から、表の顔までの厚み
+      w.H[i] = 0.010 * (noise(p * 7 + 90, y * 0.9 + 31) - 0.5) + 0.02 * (noise(x * 1.5 + 5, y * 1.1 + 17) - 0.5);
+      w.env[i] = -max(0.02, t - C.wall); w.T[i] = -max(0.02, t - C.wallMin);
+      if (hypot((x - f.cx) / 0.40, (y - f.cy + 0.10) / 0.74) < 1) { w.zone[i] = 2; w.core++; } else w.zone[i] = 1;
+    }
+    return w;
+  }
+  // ちょうどよい厚みになった所。表とちがい、薄い木が自然にはがれることはない
+  show(i) { if (this.rev[i] || this.hurt[i]) return; this.rev[i] = 1; if (this.zone[i] === 2) this.nRev++; }
+  verdict() { return this.damage > this.fail ? 'hole' : this.revealed < C.hollowGood ? 'thick' : 'good'; }
 }

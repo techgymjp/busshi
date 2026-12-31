@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>遊び方 | 木の中の仏</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4b3324">
+<link rel="icon" href="images/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="doc">
+<header><a class="link home" href="./" data-t="top"></a><select id="lang" data-a="language"></select></header>
+<main>
+  <h1 data-t="how"></h1>
+  <p class="lead" data-t="goal"></p>
+  <ol>
+    <li><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="4" class="f"/><circle cx="24" cy="24" r="10"/><circle cx="24" cy="24" r="15"/><circle cx="24" cy="24" r="20"/></svg><p data-t="tap"></p></li>
+    <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 30h15l5 10 5-10h15"/><path d="M20 6h8v16l-4 12-4-12z" class="f"/></svg><p data-t="hold"></p></li>
+    <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 4q4 20 0 40M17 4q-7 20 0 40M31 4q7 20 0 40M40 4q-4 20 0 40"/><path d="M24 40V10m-5 6 5-7 5 7"/></svg><p data-t="grain"></p></li>
+    <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 12q10-10 20 0v14q-3 12-10 14-7-2-10-14zM18 23q2-2 4 0m4 0q2-2 4 0M24 22v7m-3 5q3 2 6 0"/></svg><p data-t="skin"></p></li>
+    <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 14h12q2 22 8 22t8-22h12M10 40h28"/></svg><p data-t="over"></p></li>
+    <li><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M16 8h16v26H16zM6 36q18 12 36 0m-7-2 7 2-2 7"/></svg><p data-t="turn"></p></li>
+  </ol>
+  <p data-t="end"></p>
+  <p class="pc" data-t="pc"></p>
+  <p class="note" data-t="note"></p>
+  <a class="btn home" href="./" data-t="start"></a>
+</main>
+<script type="module">
+import { lang, setLang, tr, picker } from './js/i18n.js';
+const after = () => { document.title = `${tr('how')} | ${tr('title')}`; document.querySelectorAll('.home').forEach(a => { a.href = `./?lang=${lang}`; }); };
+await setLang(lang, false); picker(document.getElementById('lang'), after); after();
+</script>
+</body>
+</html>

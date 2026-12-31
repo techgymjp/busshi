@@ -2,7 +2,7 @@
 // 中の形（env, T）は作った時に決まり、その後は二度と変えない。
 import { C } from './config.js';
 
-export const SX = 1.7, SY = 2.4, NX = 256, NY = 360, BACK = -0.72;
+export const SX = 1.7, SY = 2.4, NX = 320, NY = 448, BACK = -0.72;
 const DX = SX / (NX - 1), DY = SY / (NY - 1);
 const { exp, abs, min, max, sin, cos, hypot, sqrt } = Math;
 const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
@@ -76,35 +76,44 @@ export class Wood {
     let e = -f.bury - 0.13 * min(au, 1.15) ** 2.5 - 0.085 * min(1.6, abs(v / A) ** 4);
     if (head < 0 && ush < 0 && ear < 0) e -= 0.05 * smooth(0, 0.12, -head);
     e -= 0.3 * smooth(0, 0.4, -inside);
-    let t = 0.085; // env から何だけ沈んでいるか
+    let t = 0.105; // env から何だけ沈んでいるか
     if (inside > 0) {
       const line = A * 0.55 - 0.34 * u * u - 0.05 * g(u / 0.16), hair = max(smooth(line - 0.02, line + 0.03, v), head < 0 && ush > 0 ? 1 : 0);
       if (head > 0 || ush > 0) {
-        const ex = au - 0.42, inE = smooth(f.eyeW + 0.03, f.eyeW - 0.03, abs(ex));
-        const nT = clamp((0.36 - v) / (0.36 + f.noseL)), nW = (0.075 + 0.1 * nT * nT) * f.nose, nEnd = smooth(-f.noseL - 0.05, -f.noseL + 0.03, v) * smooth(0.5, 0.3, v);
-        const bv = 0.3 + 0.1 * f.brow - 0.42 * (au - 0.42) ** 2, my = -0.58, ml = my + f.smile * 0.6 * u * u;
-        // 眉は、鼻すじからそのまま続く弧にする
-        const bl = smooth(0.05, 0.13, au) * smooth(0.9, 0.7, au), ridge = g((v - bv) / 0.05) * bl;
-        let b = 0.085 * g(u / nW) * (0.3 + 0.7 * nT) * nEnd + 0.05 * g(hypot((au - nW * 0.95) / 0.05, (v + f.noseL - 0.03) / 0.055))
-          + 0.034 * ridge + 0.022 * smooth(bv - 0.02, bv + 0.05, v) * smooth(1, 0.7, au)
-          + 0.03 * f.cheek * g(hypot((au - 0.5) / 0.34, (v + 0.34) / 0.32))
-          + 0.045 * g(hypot(ex / (f.eyeW * 0.92), (v - f.eyeY - 0.03) / 0.11))
-          + 0.05 * g(hypot(u / (f.mouthW * 0.8), (v - ml - 0.035) / 0.05)) + 0.052 * g(hypot(u / (f.mouthW * 0.66), (v - ml + 0.055) / 0.055))
-          + 0.03 * g(hypot(u / 0.27, (v + 0.96) / 0.15))
-          - 0.045 * f.open * g((v - f.eyeY + 0.035 - f.tilt * ex - 0.5 * ex * ex) / 0.028) * inE
-          - 0.03 * g((v - ml) / 0.024) * smooth(f.mouthW + 0.03, f.mouthW - 0.03, au)
-          - 0.02 * smooth(0.12, 0, head) * (v < 0.4 ? 1 : 0);
-        if (f.urna) b += 0.034 * g(hypot(u, v - 0.5) / 0.05);
-        // 髪。小さな粒を並べる
-        const n = f.hair === 2 ? 6.2 : f.hair === 1 ? 7.4 : 8.6, hv = (v + 0.3 * u * u) * n, row = Math.floor(hv), hu = u * n + (row & 1) * 0.5, cu = hu - Math.floor(hu) - 0.5, cv = hv - row - 0.5;
-        let h = 0.028 + 0.034 * Math.sqrt(max(0, 1 - 4.4 * (cu * cu + cv * cv)));
-        if (ush > 0) h += 0.02 * smooth(0, 0.07, ush);
+        const ex = au - 0.41, ew = f.eyeW + 0.03, k = max(0, 1 - (ex / ew) ** 2), y0 = f.eyeY - 0.03 + f.tilt * ex;
+        const nT = clamp((0.34 - v) / (0.34 + f.noseL)), nW = (0.062 + 0.05 * nT * nT) * f.nose, nEnd = smooth(-f.noseL - 0.028, -f.noseL + 0.014, v), tip = -f.noseL + 0.065;
+        const bv = 0.27 + 0.1 * f.brow - 0.4 * (au - 0.44) ** 2, mw = f.mouthW, my = -0.6, ml = my + f.smile * 0.55 * u * u + 0.012 * g(u / 0.07), mk = max(0, 1 - (u / mw) ** 2), lk = max(0, 1 - (u / (mw * 0.86)) ** 2);
+        const dome = (x, y) => Math.sqrt(max(0, 1 - x * x - y * y)), hump = q => q > 0 && q < 1 ? Math.sqrt(4 * q * (1 - q)) : 0;
+        // 額と眉。眉の下で面が折れて、目のくぼみに入る。眉の線は鼻すじへ続く
+        const side = smooth(1.02, 0.74, au), brow = smooth(bv - 0.085, bv + 0.025, v) * side * smooth(0.02, 0.12, au);
+        let b = brow * (0.040 - 0.012 * smooth(bv, bv + 0.4, v)) + 0.030 * smooth(0.3, 0.42, v) * (1 - smooth(0.02, 0.12, au)) + 0.009 * g((v - bv - 0.02) / 0.024) * side * smooth(0.05, 0.14, au);
+        // 頬・あご・口のまわりのふくらみ
+        b += 0.036 * f.cheek * g(hypot((au - 0.5) / 0.36, (v + 0.33) / 0.34)) + 0.026 * g(hypot(u / 0.36, (v + 0.6) / 0.24)) + 0.034 * g(hypot(u / 0.25, (v + 0.99) / 0.15)) - 0.013 * g((v + 0.795 - 0.25 * u * u) / 0.045) * g(u / 0.2);
+        // 目。眼球の丸みに、上のまぶたがかぶさる
+        const ball = dome(ex / (ew + 0.09), (v - f.eyeY - 0.02) / 0.19), yU = y0 + 0.040 * f.open * k, yL = y0 - 0.014 * k;
+        if (ball > 0) b += 0.034 * ball * ball * (3 - 2 * ball);
+        if (k > 0) b += (0.012 * smooth(yU - 0.004, yU + 0.012, v) * smooth(yU + 0.1, yU + 0.05, v) - 0.024 * smooth(yL - 0.013, yL + 0.006, v) * smooth(yU + 0.009, yU - 0.007, v) + 0.004 * g((v - yL + 0.028) / 0.022)) * smooth(0, 0.22, k);
+        b -= 0.007 * g((v - y0 - 0.052 - 0.066 * k) / 0.014) * smooth(0, 0.3, k); // 二重の線
+        // 鼻。すじ・鼻先・小鼻・人中
+        const ridge = smooth(nW * 1.55, nW * 0.45, au) * (0.020 + 0.060 * nT ** 1.3) * smooth(0.5, 0.26, v), ball2 = 0.088 * dome(u / (0.105 * f.nose), (v - tip) / 0.11), wing = 0.056 * dome((au - 0.128 * f.nose) / 0.066, (v - tip + 0.012) / 0.07);
+        b += max(ridge, ball2, wing) * nEnd - 0.012 * g((hypot((au - 0.128 * f.nose) / 0.066, (v - tip + 0.012) / 0.07) - 1.12) / 0.16) * smooth(0.09, 0.14, au) * nEnd;
+        b -= 0.012 * g(u / 0.026) * smooth(-f.noseL + 0.01, -f.noseL - 0.05, v) * smooth(ml + 0.05, ml + 0.09, v);
+        // 唇。上は山が二つ、下はふっくら
+        const top = 0.074 * mk ** 0.8 * (1 - 0.24 * g(u / 0.045)) + 1e-4, bot = 0.088 * lk ** 0.7 + 1e-4;
+        b += 0.040 * hump((v - ml) / top * 0.72 + 0.14) * (v > ml ? 1 : 0) * smooth(0, 0.3, mk) + 0.046 * hump((ml - v) / bot * 0.8 + 0.1) * (v <= ml ? 1 : 0) * smooth(0, 0.3, lk);
+        b -= 0.030 * g((v - ml) / 0.013) * smooth(mw + 0.035, mw - 0.02, au) + 0.010 * g(hypot((au - mw - 0.04) / 0.06, (v - my - f.smile * 0.55 * mw * mw) / 0.05));
+        b -= 0.022 * smooth(0.13, 0, head) * (v < 0.4 ? 1 : 0);
+        if (f.urna) b += 0.036 * dome(u / 0.058, (v - 0.5) / 0.058);
+        // 螺髪。一粒ずつ右に巻く
+        const n = f.hair === 2 ? 5.6 : f.hair === 1 ? 6.4 : 7.2, hv = (v + 0.3 * u * u) * n, row = Math.floor(hv), hu = u * n + (row & 1) * 0.5, cu = hu - Math.floor(hu) - 0.5, cv = hv - row - 0.5, cr = hypot(cu, cv) * 2.02;
+        let h = 0.030 + (cr < 1 ? 0.058 * Math.sqrt(1 - cr * cr) - 0.011 * (0.5 + 0.5 * sin(Math.atan2(cv, cu) + cr * 9.5)) * smooth(0.25, 0.5, cr) * smooth(1, 0.8, cr) : 0);
+        if (ush > 0) h += 0.012 * smooth(0, 0.07, ush);
         t -= b * (1 - hair) + h * hair;
-      } else if (ear > 0) t -= 0.062 - 0.05 * smooth(0.055, 0.1, ear) * smooth(-0.62, -0.4, v);
-      else if (body > 0 || neck > 0) t -= body > 0 ? 0.04 - 0.032 * g((abs(au - 0.1 - 0.5 * (-v - A) * 0.9 + 0.5) - 0.08) / 0.03) : 0.01;
+      } else if (ear > 0) { const q = v + 0.16; t -= 0.080 - 0.052 * smooth(0.05, 0.085, ear) * smooth(-0.30, -0.16, q) + 0.022 * g((ear - 0.105) / 0.016) * smooth(-0.1, 0.05, q) - 0.010 * smooth(-0.28, -0.42, q); }
+      else if (body > 0 || neck > 0) t -= body > 0 ? 0.055 - 0.04 * g((abs(au - 0.1 - 0.5 * (-v - A) * 0.9 + 0.5) - 0.08) / 0.03) : 0.01;
     }
-    if (inside > 0) t += 0.0032 * facet(u * 9, v * 7);
-    this.env[i] = e; this.T[i] = e - clamp(t, 0, 0.14);
+    if (inside > 0) t += 0.0024 * facet(u * 11, v * 8);
+    this.env[i] = e; this.T[i] = e - clamp(t, 0, 0.17);
     this.zone[i] = head > 0.03 ? 2 : inside > 0.01 ? 1 : 0;
   }
 

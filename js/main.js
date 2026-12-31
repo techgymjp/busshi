@@ -19,7 +19,7 @@ const titleEnd = () => document.querySelector('h1').getBoundingClientRect().bott
 function layout() {
   const w = innerWidth, h = innerHeight, side = h < 560;
   view.pad = side ? { top: 20, bottom: 30 } : mode === 'title' ? { top: titleEnd() + 14, bottom: 150 } : mode === 'end' ? { top: 84, bottom: 206 } : { top: 74, bottom: 128 };
-  view.resize(w, h, dpr);
+  view.hi = Math.max(dpr, Math.min(devicePixelRatio || 1, dpr < 1.2 && touch ? 1.4 : 2.5)); view.resize(w, h, dpr); // hi: 止まっている時の細かさ
 }
 function repaint() { // 工房の絵は、木の置き場所に合わせて描く（結果画面で木が動いても描き直す）
   layout(); const y = view.yaw, p = view.pitch; view.yaw = view.pitch = 0; view.model(); floorY = view.screen([0, -SY / 2, BACK / 2])[1]; view.yaw = y; view.pitch = p;
@@ -27,7 +27,8 @@ function repaint() { // 工房の絵は、木の置き場所に合わせて描�
 }
 function setMode(m) { mode = m; stage.dataset.mode = m; $('end').hidden = m !== 'end' && m !== 'none'; $('links').hidden = true; if (m !== 'none') repaint(); }
 // 動きがある間だけ描く。止まっている間は電池を使わない
-function wake(sec = 0.3) { busy = Math.max(busy, sec); if (!raf && !inFrame && !document.hidden) { last = 0; raf = requestAnimationFrame(frame); } }
+function wake(sec = 0.3) { busy = Math.max(busy, sec); clearTimeout(still); if (!raf && !inFrame && !document.hidden) { last = 0; raf = requestAnimationFrame(frame); } }
+let still = 0; const refine = () => { if (raf || mode === 'none' || document.hidden || P.id !== null) return; view.fine(true, view.hi); view.render(); }; // 手が止まったら、最高画質で 1 枚だけ描き直す
 let slow = 0, inFrame = false;
 function frame(now) {
   raf = 0; if (mode === 'none' || document.hidden) return;
@@ -35,8 +36,8 @@ function frame(now) {
   if (idle && low && last && now - last < 30) { raf = requestAnimationFrame(frame); return; } // 眺めるだけの時は 30 コマ
   const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016, raw = last ? now - last : 16; last = now; clock += dt; busy -= dt;
   if (!qs.get('q') && !idle) { slow = raw > 26 ? slow + 1 : Math.max(0, slow - 0.5); if (slow > 14 && dpr > 0.8) { slow = 0; dpr = Math.max(0.75, dpr * 0.8); view.q = 0; layout(); } } // 重い端末では解像度を下げる
-  inFrame = true; tick(dt); inFrame = false; if (mode === 'none') return; view.render(); frames++; // 1 コマの中から次のコマを二重に予約しない
-  if (busy > 0 && !raf) raf = requestAnimationFrame(frame);
+  view.fine(false); inFrame = true; tick(dt); inFrame = false; if (mode === 'none') return; view.render(); frames++; // 1 コマの中から次のコマを二重に予約しない
+  if (busy > 0 && !raf) raf = requestAnimationFrame(frame); else if (!raf) still = setTimeout(refine, 150);
 }
 
 // ---------------- 毎コマの動き ----------------
@@ -59,9 +60,9 @@ function tick(dt) {
     room.addChip(view, c); snd.drop(c.deep); return false;
   });
   if (view.rip[3] > 0) { view.rip[3] = Math.max(0, view.rip[3] - dt * 1.15); wake(); }
-  if (mode === 'title' && loaded && !calm) { view.yaw = 0.3 + 0.2 * Math.sin(clock * 0.45); view.pitch = 0.03; wake(); }
+  if (mode === 'title' && loaded && !calm && turn < 14) { turn += dt; view.yaw = 0.3 + 0.2 * Math.sin(turn * 0.45) * Math.min(1, (14 - turn) / 3); view.pitch = 0.03; wake(); }
   if (mode === 'end') {
-    if (P.id === null && !calm) { sway += dt; const t = 0.62 * Math.sin(sway * 0.5); view.yaw += (t - view.yaw) * Math.min(1, dt * 2.4); view.pitch *= 1 - Math.min(1, dt * 2); wake(); }
+    if (P.id === null && !calm && sway < 14) { sway += dt; const t = 0.62 * Math.sin(sway * 0.5) * Math.min(1, (14 - sway) / 4) + 0.16 * Math.max(0, 1 - (14 - sway) / 4); view.yaw += (t - view.yaw) * Math.min(1, dt * 2.4); view.pitch *= 1 - Math.min(1, dt * 2); wake(); }
     const g = result === 'found' ? 1.22 : 1; if (Math.abs(g - lit) > 0.002) { lit = calm ? g : lit + (g - lit) * Math.min(1, dt * 0.9); wake(); }
   } else lit = 1; view.sun = lit;
   if (finishAt && clock > finishAt && !wood.flaking.length) { finishAt = 0; finish(true); } else if (finishAt) wake();
@@ -130,8 +131,8 @@ function demo() { // 題名の画面に置く、彫りかけの木
   }
   return w;
 }
-let demoWood, loaded = false;
-function goTitle() { reset(); wood = demoWood ??= demo(); view.setWood(wood); stage.classList.remove('light'); setMode('title'); }
+let turn = 0, demoWood, loaded = false;
+function goTitle() { reset(); turn = 0; wood = demoWood ??= demo(); view.setWood(wood); stage.classList.remove('light'); setMode('title'); }
 
 // ---------------- 操作 ----------------
 const cv = $('view');

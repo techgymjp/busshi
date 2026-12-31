@@ -5,8 +5,8 @@ import { C } from './config.js';
 export const SX = 1.7, SY = 2.4, NX = 320, NY = 448, BACK = -0.72;
 const DX = SX / (NX - 1), DY = SY / (NY - 1);
 const { exp, abs, min, max, sin, cos, hypot, sqrt } = Math;
-const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
-const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+export const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const g = v => exp(-v * v);
 
 export function rng(seed) { // mulberry32
@@ -14,15 +14,15 @@ export function rng(seed) { // mulberry32
   return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
 const hash = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
-function noise(x, y) {
+export function noise(x, y) {
   const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
   return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v;
 }
 
 // 小刀でそいだ、小さな面の集まり
-function facet(x, y) { const i = Math.floor(x), j = Math.floor(y); let a = 9; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const dx = i + p + hash(i + p, j + q) - x, dy = j + q + hash(i + p + 57, j + q + 13) - y; a = min(a, dx * dx + dy * dy); } return 0.5 - a; }
+export function facet(x, y) { const i = Math.floor(x), j = Math.floor(y); let a = 9; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const dx = i + p + hash(i + p, j + q) - x, dy = j + q + hash(i + p + 57, j + q + 13) - y; a = min(a, dx * dx + dy * dy); } return 0.5 - a; }
 
-const grid = v => Math.round(v * 4096) / 4096;
+export const grid = v => Math.round(v * 4096) / 4096;
 // 浅い木と深い木に寄せる。中くらいの深さで決め打ちしても当たらない
 const split = r => 0.5 + 0.5 * Math.sign(r) * abs(r) ** C.burySplit;
 
@@ -31,8 +31,8 @@ export const KINDS = [['nyorai', 0.24], ['bosatsu', 0.22], ['myoo', 0.22], ['ten
 export function kindOf(seed) { let q = rng(seed ^ 0x2545F491)(); for (const [k, w] of KINDS) if ((q -= w) < 0) return k; return 'nyorai'; }
 
 export class Wood {
-  // kind・part は寄木造りで使う。floor が true なら、中の面より下へは刃が入らない
-  constructor(seed, kind, part) {
+  // only: 顔の決まりごとだけがほしい時。floor が true なら、中の面より下へは刃が入らない
+  constructor(seed, kind, only) {
     this.seed = seed; this.kind = kind || kindOf(seed); this.sinkMax = C.sinkMax; this.round = C.bladeRound; this.grainFree = C.grainFree; this.floor = false; this.log = []; this.limit = C.strokes; this.fail = C.failDamage; this.blade = C.bladeHalf; const r = rng(seed), R = (a, b) => a + (b - a) * r();
     this.face = {
       cx: R(-0.21, 0.21), cy: R(-0.02, 0.26), s: R(0.46, 0.53), asp: R(1.26, 1.42), rot: R(-0.09, 0.09), bury: C.buryMin + (C.buryMax - C.buryMin) * split(this.lean(R(-1, 1))),
@@ -46,9 +46,10 @@ export class Wood {
     if (k === 'bosatsu' || this.maiden) Object.assign(f, { nose: 0.72 + f.nose * 0.15, mouthW: 0.2 + f.mouthW * 0.1, ush: 0.5, ushH: 0.46 });
     if (k === 'tenbu') f.urna = false;
     this.phase = [R(0, 6.28), R(0, 6.28), R(0, 6.28), R(0, 6.28)];
-    this.gx = f.cx; this.gy = f.cy; this.part = part; if (part) { this.gx = (f.cx - part[0]) * 2; this.gy = (f.cy - part[1]) * 2; this.phase = this.phase.map((p, i) => p + part[0] * 5 * (i + 1) + part[1] * 3); this.limit = C.blockStrokes; this.blade = C.blockBlade; }
+    this.gx = f.cx; this.gy = f.cy;
     const side = this.face.cx > 0 ? -1 : 1;
     this.decoy = [side * R(0.3, 0.6), R(-0.95, 0.95)];
+    if (only) return; // 顔の決まりごとだけがほしい時（body.js）
     const n = NX * NY;
     this.H = new Float32Array(n);      // 今の表面の高さ
     this.env = new Float32Array(n);    // 顔をおおう、なめらかな面
@@ -62,7 +63,7 @@ export class Wood {
     this.core = 0; this.nRev = 0; this.nHurt = 0; this.strokes = 0; this.cut = null;
     for (let j = 0, i = 0; j < NY; j++) for (let k = 0; k < NX; k++, i++) {
       const x = k * DX - SX / 2, y = j * DY - SY / 2, p = this.psi(x, y);
-      if (part) this.shape(x / 2 + part[0], y / 2 + part[1], i); else this.shape(x, y, i);
+      this.shape(x, y, i);
       this.H[i] = 0.012 * (noise(p * 7 + 40, y * 0.9 + seed % 97) - 0.5) + 0.03 * (noise(x * 1.5 + 9, y * 1.1 + seed % 89) - 0.5) + 0.0025 * (noise(p * 60, y * 2.2) - 0.5);
       if (this.zone[i] === 2) this.core++;
     }
@@ -184,7 +185,7 @@ export class Wood {
   touch(y0, y1) { y0 = clamp(y0, 0, NY - 1); y1 = clamp(y1, 0, NY - 1); this.dirty = this.dirty ? [min(this.dirty[0], y0), max(this.dirty[1], y1)] : [y0, y1]; }
 
   // ---- 一刀 ----
-  begin(x, y, depth) { if (this.part && abs(y) > SY / 2 - 0.1) y = Math.sign(y) * (SY / 2 - 0.004);
+  begin(x, y, depth) {
     this.settle(); x = grid(x); y = grid(y); depth = grid(depth); // 記録と同じ値で彫る。だから棚の像は、彫った時と同じ形に戻る
     this.strokes++; this.log.push([x, y, depth]);
     this.cut = { x, y, depth, dir: null, len: 0, ref: null, stress: 0, was: this.H.slice(), volume: 0, area: 0 };
@@ -192,8 +193,7 @@ export class Wood {
   }
   // 刃を (x, y) へ進める。戻り値は 'stall'（逆目で止まった）か null
   move(x, y) {
-    const c = this.cut; if (!c) return null; x = grid(x); y = grid(y); if (!c.len) c.edge = abs(c.y) > SY / 2 - 0.1; // 寄木の材は、端から刃を入れられる
-    if (hypot(x - c.x, y - c.y) >= 0.012) this.log.at(-1).push(x, y);
+    const c = this.cut; if (!c) return null; x = grid(x); y = grid(y); if (hypot(x - c.x, y - c.y) >= 0.012) this.log.at(-1).push(x, y);
     const step = 0.012;
     for (let guard = 0; guard < 400; guard++) {
       const dx = x - c.x, dy = y - c.y, d = hypot(dx, dy); if (d < step) return null;
@@ -212,7 +212,7 @@ export class Wood {
     const w = this.blade, [ux, uy] = c.dir, W = c.was; let r = -9;
     for (let k = -2; k <= 2; k++) r = max(r, W[this.idx(c.x - uy * k * w * 0.36, c.y + ux * k * w * 0.36)]); // 刃は、下にある一番高い木に乗る
     c.ref = c.ref === null ? r : max(c.ref - C.dive * step, c.ref + (r - c.ref) * 0.16); // 下の木が急に低くなっても、刃はすぐには潜らない
-    const zb = c.ref - c.depth * (this.part && c.edge ? 1 : smooth(-0.02, 0.12, c.len)), half = step * 0.5 + max(DX, DY) * 0.75, edge = 1 + 0.36 * min(1, c.depth / 0.28), chat = 0.0018 * sin(c.len * 38 + sin(c.len * 9) * 1.5);
+    const zb = c.ref - c.depth * smooth(-0.02, 0.12, c.len), half = step * 0.5 + max(DX, DY) * 0.75, edge = 1 + 0.36 * min(1, c.depth / 0.28), chat = 0.0018 * sin(c.len * 38 + sin(c.len * 9) * 1.5);
     const bx = abs(uy) * w * edge + abs(ux) * half, by = abs(ux) * w * edge + abs(uy) * half;
     const i0 = max(0, Math.floor((c.x - bx + SX / 2) / DX)), i1 = min(NX - 1, Math.ceil((c.x + bx + SX / 2) / DX));
     const j0 = max(0, Math.floor((c.y - by + SY / 2) / DY)), j1 = min(NY - 1, Math.ceil((c.y + by + SY / 2) / DY));
@@ -280,78 +280,13 @@ export class Wood {
   }
 }
 
-// 一木造りの裏側。表を彫り上げた木を裏返し、中をくり抜く。
-// ここでの env は「ちょうどよい厚みの壁の内側」、T は「これより深いと穴が開く」面。どちらも表の形から決まり、動かない
-export class Hollow extends Wood {
-  static from(front) {
-    const w = Object.create(Hollow.prototype), n = NX * NY, f = { ...front.face, cx: -front.face.cx, rot: -front.face.rot };
-    Object.assign(w, { seed: front.seed, kind: front.kind, log: [], limit: C.hollowStrokes, fail: C.holeDamage, blade: C.hollowBlade, sinkMax: C.sinkMax, round: C.bladeRound, grainFree: C.grainFree, floor: false, gx: f.cx, gy: f.cy, maiden: front.maiden, face: f, phase: front.phase, decoy: [-front.decoy[0], front.decoy[1]], H: new Float32Array(n), env: new Float32Array(n), T: new Float32Array(n), zone: new Uint8Array(n), fresh: new Float32Array(n), rev: new Float32Array(n), hurt: new Uint8Array(n), wait: new Float32Array(n), flaking: [], core: 0, nRev: 0, nHurt: 0, strokes: 0, cut: null, dirty: [0, NY - 1] });
-    for (let j = 0, i = 0; j < NY; j++) for (let k = 0; k < NX; k++, i++) {
-      const x = k * DX - SX / 2, y = j * DY - SY / 2, p = w.psi(x, y), t = front.env[j * NX + NX - 1 - k] - 0.13 - BACK; // t: 裏の面から、表の顔までの厚み
-      w.H[i] = 0.010 * (noise(p * 7 + 90, y * 0.9 + 31) - 0.5) + 0.02 * (noise(x * 1.5 + 5, y * 1.1 + 17) - 0.5);
-      w.env[i] = -max(0.02, t - C.wall); w.T[i] = -max(0.02, t - C.wallMin);
-      if (hypot((x - f.cx) / 0.40, (y - f.cy + 0.10) / 0.74) < 1) { w.zone[i] = 2; w.core++; } else w.zone[i] = 1;
-    }
-    return w;
-  }
-  // ちょうどよい厚みになった所。表とちがい、薄い木が自然にはがれることはない
-  show(i) { if (this.rev[i] || this.hurt[i]) return; this.rev[i] = 1; if (this.zone[i] === 2) this.nRev++; }
-  verdict() { return this.damage > this.fail ? 'hole' : this.revealed < C.hollowGood ? 'thick' : 'good'; }
-}
-
-// 鉈彫り。荒く形を出した像に、丸のみの跡をつけていく。面より深くは入らないが、彫り重ねると跡は消えていく
-export class Rough extends Wood {
-  constructor(seed) {
-    super(seed); Object.assign(this, { limit: 99, sinkMax: C.nataDepth, blade: C.nataBlade, round: C.nataRound, grainFree: 91, floor: true });
-    for (let i = 0; i < this.H.length; i++) { const b = this.env[i] - 0.105; this.H[i] = min(this.H[i], b + (this.T[i] - b) * 0.55 + 0.055); this.fresh[i] = 1; }
-  }
-  show() { /* はがれて出ることはない */ }
-  verdict() { return 'rough'; }
-}
 // 無心。何も入っていない木
 export class Blank extends Wood {
   constructor(seed) { super(seed); Object.assign(this, { limit: 999, floor: true, core: 1 }); this.zone.fill(0); this.env.fill(-0.62); this.T.fill(-0.66); }
   verdict() { return 'blank'; }
 }
 // 割矧ぎ。木の横から見た木目のかたむき（ラジアン）。まっすぐな木はない
-export const tiltOf = seed => { const r = rng(seed ^ 0x6C8E9CF5), a = 0.09 + 0.13 * r(); return r() < 0.5 ? -a : a; };
-// 寄木造り。1 つの顔を 4 つの材に分け、1 つずつ 2 倍の大きさで彫る
-export const PARTS = [[-SX / 4, SY / 4], [SX / 4, SY / 4], [-SX / 4, -SY / 4], [SX / 4, -SY / 4]];
-export const block = (seed, i) => new Wood(seed, 'nio', PARTS[i]);
-export function join(seed, blocks) {
-  const w = new Wood(seed, 'nio'); w.nRev = w.nHurt = 0; w.strokes = blocks.reduce((n, b) => n + b.strokes, 0);
-  for (let j = 0, i = 0; j < NY; j++) for (let k = 0; k < NX; k++, i++) {
-    const x = k * DX - SX / 2, y = j * DY - SY / 2, q = (y > 0 ? 0 : 2) + (x > 0 ? 1 : 0), b = blocks[q], n = b.idx((x - PARTS[q][0]) * 2, (y - PARTS[q][1]) * 2);
-    w.H[i] = b.H[n]; w.fresh[i] = b.fresh[n]; w.rev[i] = b.rev[n]; w.hurt[i] = b.hurt[n]; if (min(abs(x), abs(y)) < 0.004) { w.H[i] -= 0.012; w.rev[i] = 0; }
-    if (w.zone[i] === 2) { if (w.hurt[i]) w.nHurt++; else if (b.rev[n]) w.nRev++; }
-  }
-  w.verdict = () => w.damage > w.fail || w.revealed < C.noneReveal ? 'none' : w.revealed + w.damage < C.blockDone ? 'still' : 'found'; return w;
-}
-// 弟子が 1 つの材を彫る。だいたい彫れるが、少し木を残したり、浅い傷をつけたりする
-export function helper(w, ear = C.helperEar) {
-  const r = rng(w.seed ^ Math.round(w.part[0] * 100) ^ Math.round(w.part[1] * 7000)), gs = () => Math.sqrt(-2 * Math.log(1 - r())) * cos(6.283 * r());
-  while (w.strokes < w.limit && w.damage < w.fail * 0.4) {
-    let best = { v: 14 };
-    for (let x0 = -0.84; x0 <= 0.85; x0 += 0.06) { // 木目に沿って刃が通る道ごとに、深さと区間をためす
-      const path = []; let x = x0; for (let y = 1.17; y > -1.18; y -= 0.04) { path.push([x, y]); const d = w.grainDir(x, y); x -= d[0] / d[1] * 0.04; }
-      const tops = path.map(([px, y]) => { let r = -9; for (let q = -0.72; q < 0.8; q += 0.36) r = max(r, w.H[w.idx(px + q * w.blade, y)]); return r; });
-      for (let z = 0.04; z <= C.sinkMax; z += 0.04) {
-        let sum = 0, from = 0;
-        for (let k = 0; k < path.length; k++) {
-          if (abs(path[k][0]) > SX / 2 - 0.02) break; let v = -1; const y = path[k][1];
-          for (let q = -0.88; q < 0.9; q += 0.22) { if (abs(path[k][0] + q * w.blade) > SX / 2) continue; const i = w.idx(path[k][0] + q * w.blade, y), h = tops[k] - z; if (w.zone[i] !== 2 || w.hurt[i]) continue; if (h < w.T[i] - C.scratch) v -= 9; else if (!w.rev[i]) v += h - w.env[i] < C.skin ? 1 : h < w.H[i] ? 0.2 : 0; }
-          if (sum <= 0) { sum = 0; from = k; } sum += v; if (sum > best.v) best = { v: sum, x: path[max(0, from - 2)][0], y: path[max(0, from - 2)][1], z, end: y };
-        }
-      }
-    }
-    if (!best.z) break; let { x, y } = best;
-    w.begin(x, y, clamp(best.z + gs() * ear, 0.03, C.sinkMax));
-    while (y > best.end) { const d = w.grainDir(x, y); x -= d[0] / d[1] * 0.02; y -= 0.02; if (w.move(x, y) || w.damage > w.fail * 0.8) break; } w.end(); w.settle();
-  }
-  return w;
-}
+export const tiltOf = seed => { const r = rng(seed ^ 0x6C8E9CF5), a = 0.06 + 0.06 * r(); return r() < 0.5 ? -a : a; };
 // 玉眼を入れる像と、目の場所
 export const glassy = w => w.kind === 'myoo' || w.kind === 'nio' || w.kind === 'tenbu' && !w.maiden;
 export function eyes(w) { const f = w.face, c = cos(f.rot), s = sin(f.rot), v = f.eyeY - 0.03; return [-0.41, 0.41].map(u => [f.cx + (u * c - v * s) * f.s, f.cy + (u * s + v * c) * f.s]); }
-// 寄木の像は、材を分けて彫るので、中ははじめから空いている
-export function opened(front) { const h = Hollow.from(front); for (let i = 0; i < h.H.length; i++) if (h.zone[i] === 2) { h.H[i] = h.env[i]; h.rev[i] = h.fresh[i] = 1; } return h; }

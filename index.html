@@ -23,7 +23,7 @@
 <link rel="apple-touch-icon" href="images/icon.png">
 <link rel="preload" href="fonts/shippori-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
-<link rel="modulepreload" href="js/gl.js"><link rel="modulepreload" href="js/wood.js"><link rel="modulepreload" href="js/config.js"><link rel="modulepreload" href="js/audio.js"><link rel="modulepreload" href="js/room.js"><link rel="modulepreload" href="js/i18n.js">
+<link rel="modulepreload" href="js/gl.js"><link rel="modulepreload" href="js/wood.js"><link rel="modulepreload" href="js/config.js"><link rel="modulepreload" href="js/audio.js"><link rel="modulepreload" href="js/room.js"><link rel="modulepreload" href="js/i18n.js"><link rel="modulepreload" href="js/shelf.js">
 </head>
 <body class="game">
 <main id="stage" data-mode="title">
@@ -43,7 +43,7 @@
     <div class="foot">
       <div id="load"><i></i><span data-t="loading">音を用意しています</span></div>
       <button id="start" class="btn" data-t="start" hidden>彫る</button>
-      <a id="how" class="link" href="howto.html" data-t="how">遊び方</a>
+      <div class="row"><a id="how" class="link" href="howto.html" data-t="how">遊び方</a><button id="toShelf" class="link" data-t="shelf" hidden>棚</button></div>
     </div>
   </section>
 
@@ -52,13 +52,20 @@
 
   <section id="end" hidden>
     <p id="say" aria-live="polite"></p>
+    <p id="about"></p>
     <p id="count"></p>
     <div class="foot">
       <button id="more" class="btn" data-t="more"></button>
       <button id="next" class="btn" data-t="next"></button>
-      <div class="row"><button id="share" class="btn sub" data-t="share"></button><button id="top" class="btn sub" data-t="top"></button></div>
-      <div id="links" hidden><a id="shX" target="_blank" rel="noopener">X</a><a id="shLine" target="_blank" rel="noopener">LINE</a><a id="shFb" target="_blank" rel="noopener">Facebook</a><button id="shCopy" data-t="copy"></button></div>
+      <div class="row"><button id="share" class="btn sub" data-t="share"></button><button id="down" class="btn sub" data-t="down" hidden></button><button id="toShelf2" class="btn sub" data-t="shelf"></button><button id="top" class="btn sub" data-t="top"></button></div>
+      <div id="links" hidden><a id="shX" target="_blank" rel="noopener">X</a><a id="shLine" target="_blank" rel="noopener">LINE</a><a id="shFb" target="_blank" rel="noopener">Facebook</a><button id="shCopy" data-t="copy"></button><a id="shImg" download="busshi.jpg" data-t="image"></a></div>
     </div>
+  </section>
+
+  <section id="shelf" hidden>
+    <div class="bar"><h2 data-t="shelf"></h2><button id="leave" class="btn sub" data-t="top"></button></div>
+    <p id="empty" data-t="empty"></p>
+    <div id="statues"></div>
   </section>
 </main>
 <script type="module" src="js/main.js"></script>

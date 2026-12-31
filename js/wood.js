@@ -22,17 +22,27 @@ function noise(x, y) {
 // 小刀でそいだ、小さな面の集まり
 function facet(x, y) { const i = Math.floor(x), j = Math.floor(y); let a = 9; for (let q = -1; q <= 1; q++) for (let p = -1; p <= 1; p++) { const dx = i + p + hash(i + p, j + q) - x, dy = j + q + hash(i + p + 57, j + q + 13) - y; a = min(a, dx * dx + dy * dy); } return 0.5 - a; }
 
+const grid = v => Math.round(v * 4096) / 4096;
 // 浅い木と深い木に寄せる。中くらいの深さで決め打ちしても当たらない
 const split = r => 0.5 + 0.5 * Math.sign(r) * abs(r) ** C.burySplit;
 
+// 木の中にいる 6 つの姿。割合は合計 1。木を作った時に決まり、その後は変わらない
+export const KINDS = [['nyorai', 0.24], ['bosatsu', 0.22], ['myoo', 0.22], ['tenbu', 0.2], ['dainichi', 0.06], ['jizo', 0.06]];
+export function kindOf(seed) { let q = rng(seed ^ 0x2545F491)(); for (const [k, w] of KINDS) if ((q -= w) < 0) return k; return 'nyorai'; }
+
 export class Wood {
   constructor(seed) {
-    this.seed = seed; const r = rng(seed), R = (a, b) => a + (b - a) * r();
+    this.seed = seed; this.kind = kindOf(seed); this.log = []; const r = rng(seed), R = (a, b) => a + (b - a) * r();
     this.face = {
-      cx: R(-0.21, 0.21), cy: R(-0.02, 0.26), s: R(0.46, 0.53), asp: R(1.26, 1.42), rot: R(-0.09, 0.09), bury: C.buryMin + (C.buryMax - C.buryMin) * split(R(-1, 1)),
+      cx: R(-0.21, 0.21), cy: R(-0.02, 0.26), s: R(0.46, 0.53), asp: R(1.26, 1.42), rot: R(-0.09, 0.09), bury: C.buryMin + (C.buryMax - C.buryMin) * split(this.lean(R(-1, 1))),
       brow: R(0, 1), eyeW: R(0.2, 0.27), eyeY: R(0.02, 0.1), tilt: R(-0.12, 0.2), open: R(0.7, 1.2), nose: R(0.8, 1.3), noseL: R(0.2, 0.34), smile: R(0.05, 0.75), mouthW: R(0.2, 0.31),
       cheek: R(0.6, 1.3), ush: R(0.42, 0.62), ushH: R(0.26, 0.46), hair: Math.floor(r() * 3), urna: r() < 0.6, ear: R(0.45, 0.65),
     };
+    // 天部は姿の幅が広い。0:かぶとの武将 1:髪を結った天女
+    const f = this.face, k = this.kind; this.maiden = k === 'tenbu' && r() < 0.45;
+    if (k === 'myoo') Object.assign(f, { nose: 1.25 + f.nose * 0.12, mouthW: 0.33, smile: -0.55, cheek: 1.5, urna: false, asp: 1.27, eyeY: 0.03 });
+    if (k === 'bosatsu' || this.maiden) Object.assign(f, { nose: 0.72 + f.nose * 0.15, mouthW: 0.2 + f.mouthW * 0.1, ush: 0.5, ushH: 0.46 });
+    if (k === 'tenbu') f.urna = false;
     this.phase = [R(0, 6.28), R(0, 6.28), R(0, 6.28), R(0, 6.28)];
     const side = this.face.cx > 0 ? -1 : 1;
     this.decoy = [side * R(0.3, 0.6), R(-0.95, 0.95)];
@@ -56,6 +66,9 @@ export class Wood {
     this.dirty = [0, NY - 1];
   }
 
+  // 菩薩は浅い木に、明王は深い木にいることが多い。ほかは半々
+  lean(r) { return this.kind === 'bosatsu' && r > 0 && r < 0.5 ? r - 0.5 : this.kind === 'myoo' && r < 0 && r > -0.5 ? r + 0.5 : r; }
+
   // 木目。同じ値の所をつなぐと 1 本の木目になる（gl.js にも同じ式がある）
   psi(x, y) {
     const f = this.face, P = this.phase, dx = x - f.cx, dy = y - f.cy - 0.05, ex = x - this.decoy[0], ey = y - this.decoy[1];
@@ -72,20 +85,30 @@ export class Wood {
     const f = this.face, A = f.asp, c = cos(f.rot), s = sin(f.rot), X = x - f.cx, Y = y - f.cy;
     const u = (X * c + Y * s) / f.s, v = (-X * s + Y * c) / f.s, au = abs(u);
     const low = clamp(-v / A), q = (abs(u / (1 - 0.13 * low * low)) ** 2.25 + abs(v / A) ** 2.25) ** (1 / 2.25);
-    const head = 1 - q, ush = (1 - hypot(u / f.ush, (v - A * 0.9) / (f.ushH + 0.12))) * 0.45;
+    const head = 1 - q; let ush = (1 - hypot(u / f.ush, (v - A * 0.9) / (f.ushH + 0.12))) * 0.45;
     const ear = (1 - hypot((au - 1.04 + 0.1 * (v + 0.1) ** 2) / 0.2, (v + 0.16) / (f.ear + 0.12))) * 0.2;
     const neck = min(0.5 - au, -v - A * 0.75), body = -v - A - 0.14 - 0.42 * u * u;
-    const inside = max(head, ush, ear, neck, body);
+    const K = this.kind, maid = this.maiden, crown = K === 'bosatsu' || K === 'dainichi', helm = K === 'tenbu' && !maid, bald = K === 'jizo', fury = K === 'myoo';
+    const line = A * 0.55 - 0.34 * u * u - 0.05 * g(u / 0.16);
+    // 冠の花びら 3 枚と、垂れる飾りひも
+    const petal = (c, w, h) => { const q = (v - line - 0.06) / h; return q < -0.05 || q > 1 ? -1 : (Math.sqrt(1 - max(0, q) ** 2.2) * w * (1 + 0.5 * q * (1 - q)) - abs(au - c)); };
+    const pc = crown ? petal(0, 0.27, 0.86) : -1, ps = crown ? petal(0.56, 0.21, 0.56) : -1, rib = crown || maid ? min(0.075 - abs(au - 1.2 - 0.05 * sin(v * 4.2 + 1)), 0.62 - v, v + 1.5) : -1;
+    // かぶとの鉢・しころ・頂の玉
+    const bowl = helm ? 1 - hypot(u / 1.1, (v - 0.42) / (A * 0.79)) : -1, flap = helm ? min(1.22 - 0.16 * v - au, au - 0.72, 0.62 - v, v + 0.75) : -1, knob = helm ? (0.15 - hypot(u, v - A * 0.79 - 0.54)) : -1;
+    // 火炎。先がゆれる炎の輪
+    let fl = -1, fa = 0, fr = 0; if (fury) { fa = Math.atan2(u, v - 0.05); fr = hypot(u / 1.12, (v - 0.05) / 1.5); const z = abs(fa) * 2.4 - 2.6 * (fr - 1) + 0.25 * sin(fa * 5), tip = z - Math.floor(z); fl = v < -1.15 ? -1 : 1.0 + 0.27 * (tip < 0.78 ? (tip / 0.78) ** 1.5 : 1 - smooth(0.78, 1, tip)) - fr; }
+    if (bald || helm) ush = -1;
+    const inside = max(head, ush, helm ? -1 : ear, neck, body, pc, ps, rib, bowl, flap, knob, fl * 0.6);
     let e = -f.bury - 0.13 * min(au, 1.15) ** 2.5 - 0.085 * min(1.6, abs(v / A) ** 4);
-    if (head < 0 && ush < 0 && ear < 0) e -= 0.05 * smooth(0, 0.12, -head);
+    if (head < 0 && ush < 0 && ear < 0 && !(crown || helm)) e -= 0.05 * smooth(0, 0.12, -head);
     e -= 0.3 * smooth(0, 0.4, -inside);
     let t = 0.105; // env から何だけ沈んでいるか
     if (inside > 0) {
-      const line = A * 0.55 - 0.34 * u * u - 0.05 * g(u / 0.16), hair = max(smooth(line - 0.02, line + 0.03, v), head < 0 && ush > 0 ? 1 : 0);
+      const hair = bald ? 0 : max(smooth(line - 0.02, line + 0.03, v), head < 0 && ush > 0 ? 1 : 0);
       if (head > 0 || ush > 0) {
         const ex = au - 0.41, ew = f.eyeW + 0.03, k = max(0, 1 - (ex / ew) ** 2), y0 = f.eyeY - 0.03 + f.tilt * ex;
         const nT = clamp((0.34 - v) / (0.34 + f.noseL)), nW = (0.062 + 0.05 * nT * nT) * f.nose, nEnd = smooth(-f.noseL - 0.028, -f.noseL + 0.014, v), tip = -f.noseL + 0.065;
-        const bv = 0.27 + 0.1 * f.brow - 0.4 * (au - 0.44) ** 2, mw = f.mouthW, my = -0.6, ml = my + f.smile * 0.55 * u * u + 0.012 * g(u / 0.07), mk = max(0, 1 - (u / mw) ** 2), lk = max(0, 1 - (u / (mw * 0.86)) ** 2);
+        const bv = fury ? 0.13 + 0.42 * au - 0.24 * au * au : helm ? 0.17 + 0.26 * au - 0.16 * au * au : 0.27 + 0.1 * f.brow - 0.4 * (au - 0.44) ** 2, mw = f.mouthW, my = -0.6, ml = my + f.smile * 0.55 * u * u + 0.012 * g(u / 0.07), mk = max(0, 1 - (u / mw) ** 2), lk = max(0, 1 - (u / (mw * 0.86)) ** 2);
         const dome = (x, y) => Math.sqrt(max(0, 1 - x * x - y * y)), hump = q => q > 0 && q < 1 ? Math.sqrt(4 * q * (1 - q)) : 0;
         // 額と眉。眉の下で面が折れて、目のくぼみに入る。眉の線は鼻すじへ続く
         const side = smooth(1.02, 0.74, au), brow = smooth(bv - 0.085, bv + 0.025, v) * side * smooth(0.02, 0.12, au);
@@ -93,7 +116,7 @@ export class Wood {
         // 頬・あご・口のまわりのふくらみ
         b += 0.036 * f.cheek * g(hypot((au - 0.5) / 0.36, (v + 0.33) / 0.34)) + 0.026 * g(hypot(u / 0.36, (v + 0.6) / 0.24)) + 0.034 * g(hypot(u / 0.25, (v + 0.99) / 0.15)) - 0.013 * g((v + 0.795 - 0.25 * u * u) / 0.045) * g(u / 0.2);
         // 目。眼球の丸みに、上のまぶたがかぶさる
-        const ball = dome(ex / (ew + 0.09), (v - f.eyeY - 0.02) / 0.19), yU = y0 + 0.040 * f.open * k, yL = y0 - 0.014 * k;
+        const ball = dome(ex / (ew + 0.09), (v - f.eyeY - 0.02) / 0.19), yU = y0 + (fury ? 0.105 : helm ? 0.062 : 0.040 * f.open) * k, yL = y0 - (fury ? 0.062 : 0.014) * k;
         if (ball > 0) b += 0.034 * ball * ball * (3 - 2 * ball);
         if (k > 0) b += (0.012 * smooth(yU - 0.004, yU + 0.012, v) * smooth(yU + 0.1, yU + 0.05, v) - 0.024 * smooth(yL - 0.013, yL + 0.006, v) * smooth(yU + 0.009, yU - 0.007, v) + 0.004 * g((v - yL + 0.028) / 0.022)) * smooth(0, 0.22, k);
         b -= 0.007 * g((v - y0 - 0.052 - 0.066 * k) / 0.014) * smooth(0, 0.3, k); // 二重の線
@@ -104,16 +127,43 @@ export class Wood {
         // 唇。上は山が二つ、下はふっくら
         const top = 0.074 * mk ** 0.8 * (1 - 0.24 * g(u / 0.045)) + 1e-4, bot = 0.088 * lk ** 0.7 + 1e-4;
         b += 0.040 * hump((v - ml) / top * 0.72 + 0.14) * (v > ml ? 1 : 0) * smooth(0, 0.3, mk) + 0.046 * hump((ml - v) / bot * 0.8 + 0.1) * (v <= ml ? 1 : 0) * smooth(0, 0.3, lk);
-        b -= 0.030 * g((v - ml) / 0.013) * smooth(mw + 0.035, mw - 0.02, au) + 0.010 * g(hypot((au - mw - 0.04) / 0.06, (v - my - f.smile * 0.55 * mw * mw) / 0.05));
+        b -= (fury ? 0.045 : 0.030) * g((v - ml) / (fury ? 0.022 : 0.013)) * smooth(mw + 0.035, mw - 0.02, au) + 0.010 * g(hypot((au - mw - 0.04) / 0.06, (v - my - f.smile * 0.55 * mw * mw) / 0.05));
         b -= 0.022 * smooth(0.13, 0, head) * (v < 0.4 ? 1 : 0);
+        if (fury) { // 怒りの顔：盛り上がる眉、眉間のしわ、見開いた目、牙
+          b += 0.034 * g((v - bv - 0.05) / 0.055) * smooth(0.06, 0.16, au) * side - 0.018 * g((au - 0.055) / 0.02) * g((v - 0.27) / 0.13) - 0.010 * g((v - 0.56 - 0.05 * cos(u * 9)) / 0.018) * smooth(0.6, 0.4, au);
+          const er = hypot(ex, v - y0 - 0.015); if (k > 0.05 && v > yL && v < yU) b += 0.030 - 0.016 * g((er - 0.062) / 0.011) - 0.026 * smooth(0.028, 0.016, er);
+          b += 0.020 * g((au - 0.30 - 0.35 * (-0.38 - v)) / 0.035) * smooth(-0.78, -0.62, v) * smooth(-0.28, -0.40, v); // 口のわきのしわ
+          for (const [q, d] of [[0.225, 1], [0.12, -1]]) { const y = (v - ml) * d; if (y > -0.02 && y < 0.15) b = max(b, 0.074 * smooth(-0.004, 0.012, 0.040 * (1 - y / 0.15) - abs(au - q))); }
+        } else if (helm && k > 0.05 && v > yL && v < yU) b += 0.012 - 0.010 * smooth(0.04, 0.028, hypot(ex, v - y0 - 0.02));
         if (f.urna) b += 0.036 * dome(u / 0.058, (v - 0.5) / 0.058);
         // 螺髪。一粒ずつ右に巻く
         const n = f.hair === 2 ? 5.6 : f.hair === 1 ? 6.4 : 7.2, hv = (v + 0.3 * u * u) * n, row = Math.floor(hv), hu = u * n + (row & 1) * 0.5, cu = hu - Math.floor(hu) - 0.5, cv = hv - row - 0.5, cr = hypot(cu, cv) * 2.02;
         let h = 0.030 + (cr < 1 ? 0.058 * Math.sqrt(1 - cr * cr) - 0.011 * (0.5 + 0.5 * sin(Math.atan2(cv, cu) + cr * 9.5)) * smooth(0.25, 0.5, cr) * smooth(1, 0.8, cr) : 0);
         if (ush > 0) h += 0.012 * smooth(0, 0.07, ush);
+        // 如来のほかは、くしの目が通った長い髪。明王は逆立ち、天女は高く結う
+        if (crown || maid || fury) { const w = fury ? u * 26 / (0.7 + 0.35 * v) + sin(v * 7 + u * 3) * 1.6 : (u * 30) / (0.55 + 0.4 * abs(v - A * 1.05)) * 0.7; h = 0.052 + 0.013 * abs(sin(w)) + (ush > 0 ? 0.022 * smooth(0, 0.12, ush) : 0) - (maid || crown ? 0.020 * g((v - A * 0.93) / 0.035) : 0); }
         t -= b * (1 - hair) + h * hair;
       } else if (ear > 0) { const q = v + 0.16; t -= 0.080 - 0.052 * smooth(0.05, 0.085, ear) * smooth(-0.30, -0.16, q) + 0.022 * g((ear - 0.105) / 0.016) * smooth(-0.1, 0.05, q) - 0.010 * smooth(-0.28, -0.42, q); }
-      else if (body > 0 || neck > 0) t -= body > 0 ? 0.055 - 0.04 * g((abs(au - 0.1 - 0.5 * (-v - A) * 0.9 + 0.5) - 0.08) / 0.03) : 0.01;
+      else if (body > 0 || neck > 0) t -= body > 0 ? 0.055 - 0.04 * g((abs(au - 0.52 + 0.62 * (-v - A - 0.14)) - 0.05) / 0.026) * (helm ? 0 : 1) : 0.01;
+    }
+    if (inside > 0) {
+      const dome = (x, y) => Math.sqrt(max(0, 1 - x * x - y * y)), put = z => { t = min(t, 0.105 - z); };
+      if (fl > 0 && max(head, ush, ear, neck) < 0) { const w = sin(6.2832 * 2 * (abs(fa) * 2.4 - 2.6 * (fr - 1) + 0.25 * sin(fa * 5))); t = 0.140 - 0.055 * smooth(0, 0.16, fl) - 0.016 * w * smooth(0, 0.10, fl); }
+      if (rib > 0) put(0.030 * smooth(0, 0.02, rib) + 0.012 * g((au - 1.2 - 0.05 * sin(v * 4.2 + 1)) / 0.018));
+      const cp = max(pc, ps); if (cp > 0 && v > line) { // 宝冠：ふちどり、唐草、まん中の玉
+        const c0 = pc > 0 ? 0 : 0.56, X = au - c0, Y = v - line - (pc > 0 ? 0.36 : 0.28), rim = 1 - smooth(0.02, 0.04, cp), vine = g((abs(sin(X * 13 + 1.6 * sin(Y * 11))) - 0.5) / 0.22) * (1 - rim);
+        t = 0.105 - (0.058 + (pc > 0 ? 0.012 : 0)) * smooth(0, 0.014, cp) - 0.020 * rim - 0.012 * vine; put((pc > 0 ? 0.100 : 0.085) * (dome(X / 0.085, Y / 0.10) > 0 ? 0.72 + 0.28 * dome(X / 0.085, Y / 0.10) : 0));
+      }
+      if (crown && head > 0 || maid && head > 0) { const q = v - line - 0.045, hgt = maid ? 0.035 : 0.075; if (abs(q) < hgt) { put(0.070 + 0.012 * smooth(hgt, hgt - 0.02, abs(q))); const n = u * 11, c = n - Math.floor(n) - 0.5; put(0.076 + 0.024 * dome(c / 0.4, q / 0.036)); } }
+      if (maid) { const X = u, Y = v - line - 0.17, R = hypot(X, Y), th = Math.atan2(Y, X), pet = 0.15 * (0.72 + 0.28 * abs(cos(th * 2.5))); if (R < pet) put(0.078 + 0.018 * smooth(pet, pet - 0.03, R) - 0.012 * g((R - 0.05) / 0.014)); } // 花かざり
+      if (bowl > 0 && v > line - 0.10) { const br = v - line + 0.10; t = 0.105 - 0.062 - 0.026 * smooth(0.02, 0.4, bowl) - 0.014 * g(u / 0.045) - 0.010 * g((abs(sin(u * 5.2)) - 1) / 0.03); if (br < 0.15) { put(0.088 + 0.012 * smooth(0, 0.02, min(br, 0.15 - br))); const n = u * 8, c = n - Math.floor(n) - 0.5; put(0.088 + 0.018 * dome(c / 0.26, (br - 0.075) / 0.036)); } }
+      if (knob > 0) put(0.04 + 0.055 * dome(u / 0.15, (v - A * 0.79 - 0.54) / 0.15));
+      if (flap > 0 && !(bowl > 0 && v > line - 0.1) && head < 0.06) { const n = v * 5.5, c = n - Math.floor(n); t = 0.105 - 0.040 * smooth(0, 0.03, flap) - 0.030 * c; } // しころの札
+      if (body > 0) { const y = -v - A - 0.14; // 胸もと
+        if (crown || maid) { const a = y - 0.24 + 0.36 * u * u, n = u * 9, c = n - Math.floor(n) - 0.5; if (abs(a) < 0.05) put(0.055 + 0.035 * dome(c / 0.42, a / 0.045)); put(0.09 * dome(u / 0.075, (a - 0.12) / 0.085)); }
+        if (helm) { const n = u * 9, m = y * 8, row = Math.floor(m), c = n + (row & 1) * 0.5, d = c - Math.floor(c) - 0.5; t = 0.105 - 0.045 - 0.026 * dome(d / 0.62, (m - row - 0.2) / 0.85); if (y < 0.13 - 0.1 * u * u) put(0.080); }
+        if (K === 'dainichi') { const hand = (Y, w) => { const q = dome(u / w, (y - Y) / 0.14); if (q > 0) put(0.050 + 0.045 * q - 0.012 * (1 - abs(sin((y - Y) * 26))) * (u > -0.05 ? 1 : 0)); }; hand(0.66, 0.30); hand(0.42, 0.27); put(0.095 * dome(u / 0.06, clamp(abs(y - 0.27) - 0.10, 0, 1) / 0.06)); } // 智拳印
+      }
     }
     if (inside > 0) t += 0.0024 * facet(u * 11, v * 8);
     this.env[i] = e; this.T[i] = e - clamp(t, 0, 0.17);
@@ -132,13 +182,14 @@ export class Wood {
 
   // ---- 一刀 ----
   begin(x, y, depth) {
-    this.strokes++;
+    this.settle(); x = grid(x); y = grid(y); depth = grid(depth); // 記録と同じ値で彫る。だから棚の像は、彫った時と同じ形に戻る
+    this.strokes++; this.log.push([x, y, depth]);
     this.cut = { x, y, depth, dir: null, len: 0, ref: null, stress: 0, was: this.H.slice(), volume: 0, area: 0 };
     return this.cut;
   }
   // 刃を (x, y) へ進める。戻り値は 'stall'（逆目で止まった）か null
   move(x, y) {
-    const c = this.cut; if (!c) return null;
+    const c = this.cut; if (!c) return null; x = grid(x); y = grid(y); if (hypot(x - c.x, y - c.y) >= 0.012) this.log.at(-1).push(x, y);
     const step = 0.012;
     for (let guard = 0; guard < 400; guard++) {
       const dx = x - c.x, dy = y - c.y, d = hypot(dx, dy); if (d < step) return null;
@@ -176,6 +227,10 @@ export class Wood {
     }
     this.touch(j0, j1);
   }
+  // はがれかけの木を、最後まではがす
+  settle() { if (this.flaking.length) { for (const i of this.flaking) if (!this.hurt[i]) { this.H[i] = min(this.H[i], this.T[i]); this.rev[i] = 1; } this.flaking = []; this.touch(0, NY - 1); } }
+  // 記録した一刀ずつを、もう一度彫る
+  static replay(seed, log) { const w = new Wood(seed); for (const a of log) { w.begin(a[0], a[1], a[2]); for (let i = 3; i < a.length; i += 2) if (w.move(a[i], a[i + 1])) break; w.end(); } w.settle(); return w; }
   show(i, wait) {
     if (this.rev[i] || this.hurt[i]) return;
     this.rev[i] = 0.001; this.wait[i] = wait; this.flaking.push(i); if (this.zone[i] === 2) this.nRev++;

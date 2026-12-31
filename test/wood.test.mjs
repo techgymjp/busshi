@@ -26,9 +26,9 @@ function play(seed, ear, hand, o = {}) {
   return w;
 }
 const N = +process.env.N || 40, run = (name, ...a) => {
-  const c = { found: 0, still: 0, none: 0 }; let st = 0, rv = 0, dm = 0;
-  for (let i = 0; i < N; i++) { const w = play(i * 7919 + 3, ...a); c[w.verdict()]++; st += w.strokes; rv += w.revealed; dm += w.damage; }
-  console.log(name.padEnd(8), c, 'strokes', (st / N).toFixed(1), 'reveal', (rv / N).toFixed(2), 'damage', (dm / N).toFixed(3)); return c;
+  const c = { found: 0, still: 0, none: 0 }, by = {}; let st = 0, rv = 0, dm = 0;
+  for (let i = 0; i < N; i++) { const w = play(i * 7919 + 3, ...a); c[w.verdict()]++; (by[w.kind] ??= [0, 0])[1]++; if (w.verdict() === 'found') by[w.kind][0]++; st += w.strokes; rv += w.revealed; dm += w.damage; }
+  console.log(name.padEnd(8), c, 'strokes', (st / N).toFixed(1), 'reveal', (rv / N).toFixed(2), 'damage', (dm / N).toFixed(3), Object.entries(by).map(([k, v]) => k + ' ' + v.join('/')).join(' ')); return c;
 };
 const pro = run('達人', 0.005, 0.03), greedy = run('欲張り', 0.005, 0.03, { greedy: true }), mid = run('慣れた人', 0.03, 0.15), beg = run('初めて', 0.07, 0.35), blind = [0.12, 0.17, 0.22, 0.27].map(d => run('聞かない' + d, 0, 0.2, { blind: true, d })).reduce((a, b) => a.found > b.found ? a : b); // 決まった深さで彫る人。いちばん得をする深さで比べる
 

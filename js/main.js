@@ -1,9 +1,10 @@
 // 進行・操作・結果とシェア
 import { C } from './config.js';
-import { Wood, SY, BACK, NX, NY } from './wood.js';
-import { View, mul } from './gl.js';
+import { Wood, kindOf, SY, BACK, NX, NY } from './wood.js';
+import { View, mul, LIGHT } from './gl.js';
 import * as snd from './audio.js';
 import * as room from './room.js';
+import * as shelf from './shelf.js';
 import { lang, setLang, tr, picker, store } from './i18n.js';
 
 const $ = id => document.getElementById(id), stage = $('stage'), qs = new URLSearchParams(location.search);
@@ -18,17 +19,17 @@ const P = { id: null, kind: '', x: 0, y: 0, sx: 0, sy: 0, t: 0, depth: 0, target
 const titleEnd = () => document.querySelector('h1').getBoundingClientRect().bottom; // 題名の行数は言語で変わる
 function layout() {
   const w = innerWidth, h = innerHeight, side = h < 560;
-  view.pad = side ? { top: 20, bottom: 30 } : mode === 'title' ? { top: titleEnd() + 14, bottom: 150 } : mode === 'end' ? { top: 84, bottom: 206 } : { top: 74, bottom: 128 };
+  view.pad = side ? { top: 20, bottom: 30 } : mode === 'title' ? { top: titleEnd() + 14, bottom: 150 } : mode === 'end' || mode === 'look' ? { top: Math.max(84, $('about').getBoundingClientRect().bottom + 14), bottom: 206 } : { top: 74, bottom: 128 };
   view.hi = Math.max(dpr, Math.min(devicePixelRatio || 1, dpr < 1.2 && touch ? 1.4 : 2.5)); view.resize(w, h, dpr); // hi: 止まっている時の細かさ
 }
 function repaint() { // 工房の絵は、木の置き場所に合わせて描く（結果画面で木が動いても描き直す）
   layout(); const y = view.yaw, p = view.pitch; view.yaw = view.pitch = 0; view.model(); floorY = view.screen([0, -SY / 2, BACK / 2])[1]; view.yaw = y; view.pitch = p;
-  room.draw($('room'), view, innerHeight < 560 ? 20 : mode === 'title' ? titleEnd() + 12 : 84); wake(0.1);
+  room.draw($('room'), view, innerHeight < 560 ? 20 : mode === 'title' ? titleEnd() + 12 : view.pad.top); wake(0.1);
 }
-function setMode(m) { mode = m; stage.dataset.mode = m; $('end').hidden = m !== 'end' && m !== 'none'; $('links').hidden = true; if (m !== 'none') repaint(); }
+function setMode(m) { mode = m; stage.dataset.mode = m; $('end').hidden = m !== 'end' && m !== 'none' && m !== 'look'; $('shelf').hidden = m !== 'shelf'; $('links').hidden = true; if (m !== 'none' && m !== 'shelf') repaint(); }
 // 動きがある間だけ描く。止まっている間は電池を使わない
 function wake(sec = 0.3) { busy = Math.max(busy, sec); clearTimeout(still); if (!raf && !inFrame && !document.hidden) { last = 0; raf = requestAnimationFrame(frame); } }
-let still = 0; const refine = () => { if (raf || mode === 'none' || document.hidden || P.id !== null) return; view.fine(true, view.hi); view.render(); }; // 手が止まったら、最高画質で 1 枚だけ描き直す
+let still = 0; const refine = () => { if (raf || mode === 'none' || mode === 'shelf' || document.hidden || P.id !== null) return; view.fine(true, view.hi); view.render(); }; // 手が止まったら、最高画質で 1 枚だけ描き直す
 let slow = 0, inFrame = false;
 function frame(now) {
   raf = 0; if (mode === 'none' || document.hidden) return;
@@ -111,20 +112,23 @@ let hintStep = 0;
 const hushed = () => snd.mood(result === 'none' ? 0 : mode === 'play' ? clamp((C.strokes - wood.strokes - 1) / C.musicQuiet, 0, 1) : 1);
 function hint() { $('hint').textContent = hintStep ? tr('h' + hintStep) : ''; }
 function marks() { const n = wood.strokes; $('marks').replaceChildren(...Array.from({ length: C.strokes }, (_, i) => { const e = document.createElement('i'); if (i >= C.strokes - n) e.className = 'used'; return e; })); $('marks').setAttribute('aria-label', `${C.strokes - n} / ${C.strokes}`); }
+// 何の像かは、出てきた後に言う。はじめの 1 体だけは、いちばん飾りのない如来の木を選ぶ
+function about(k) { $('say').textContent = k ? tr('k_' + k) : result === 'still' ? tr('still') : ''; $('about').textContent = k ? tr('t_' + k) : ''; }
 function newWood() {
-  reset(); wood = new Wood(seed++); view.setWood(wood); $('stop').disabled = true; stage.classList.remove('light'); view.yaw = 0; view.pitch = 0; hintStep = store.get('hint') ? 0 : 1; hint(); marks(); setMode('play'); hushed(); wake(0.5);
+  reset(); if (!qs.has('seed') && !shelf.all().length) while (kindOf(seed) !== 'nyorai') seed++;
+  wood = new Wood(seed++); view.setWood(wood); $('stop').disabled = true; stage.classList.remove('light'); view.yaw = 0; view.pitch = 0; hintStep = store.get('hint') ? 0 : 1; hint(); marks(); setMode('play'); hushed(); wake(0.5);
 }
-function reset() { finishAt = 0; result = ''; P.id = null; P.kind = ''; view.chips = []; view.dust = []; view.tool = null; snd.hush(); gauge(false); }
+function reset() { finishAt = 0; result = ''; looking = null; view.light = null; about(); P.id = null; P.kind = ''; view.chips = []; view.dust = []; view.tool = null; snd.hush(); gauge(false); }
 function finish(all) {
   if (P.kind === 'carve' || P.kind === 'hold') return;
   result = wood.verdict(); if (result === 'none' && !all) result = 'still'; // 自分でやめた時は、つづけられる
   if (result === 'none') return showNone();
-  sway = 0; $('say').textContent = result === 'still' ? tr('still') : ''; $('count').textContent = tr('n', { n: wood.strokes });
-  const more = result === 'still' && wood.strokes < C.strokes; $('more').hidden = !more; $('next').hidden = more; stage.classList.toggle('light', result === 'found'); setMode('end'); hushed();
+  sway = 0; about(result === 'found' ? wood.kind : ''); $('down').hidden = true; $('toShelf2').hidden = $('top').hidden = false; $('count').textContent = tr('n', { n: wood.strokes });
+  const more = result === 'still' && wood.strokes < C.strokes; $('more').hidden = !more; $('next').hidden = more; stage.classList.toggle('light', result === 'found'); setMode('end'); hushed(); photo = null; if (result === 'found') shelf.add(wood, picture(240, 320).toDataURL('image/jpeg', 0.82));
 }
-function showNone() { reset(); result = 'none'; setMode('none'); $('say').textContent = tr('none'); $('more').hidden = true; $('next').hidden = false; $('next').focus({ preventScroll: true }); hushed(); snd.play('close', 0.5); }
+function showNone() { reset(); result = 'none'; setMode('none'); $('say').textContent = tr('none'); $('more').hidden = $('down').hidden = true; $('toShelf2').hidden = $('top').hidden = false; $('next').hidden = false; $('next').focus({ preventScroll: true }); hushed(); snd.play('close', 0.5); }
 function demo() { // 題名の画面に置く、彫りかけの木
-  const w = new Wood(+qs.get('demo') || 11), f = w.face;
+  const w = new Wood(+qs.get('demo') || 1), f = w.face;
   for (let n = 0; n < 14; n++) {
     let best = null; for (const k of [0.1, 0.32, 0.5]) { const x = f.cx + k; let need = 0, thin = 9; for (let v = -0.95; v < 1; v += 0.06) for (const q of [-0.09, 0, 0.09]) { const i = w.idx(x + q, f.cy + v * f.s * f.asp); if (w.zone[i] === 2 && !w.rev[i]) { need++; thin = Math.min(thin, w.H[i] - w.env[i]); } } if (!best || need > best.need) best = { x, need, thin }; }
     if (best.need < 3) break; const t = f.cy + f.s * f.asp + 0.12; let x = best.x; w.begin(x, t, clamp(best.thin + 0.03, 0.03, C.sinkMax));
@@ -132,8 +136,8 @@ function demo() { // 題名の画面に置く、彫りかけの木
   }
   return w;
 }
-let turn = 0, demoWood, loaded = false;
-function goTitle() { reset(); turn = 0; wood = demoWood ??= demo(); view.setWood(wood); stage.classList.remove('light'); setMode('title'); hushed(); }
+let looking = null, photo = null, turn = 0, demoWood, loaded = false;
+function goTitle() { reset(); turn = 0; wood = demoWood ??= demo(); view.setWood(wood); stage.classList.remove('light'); setMode('title'); hushed(); $('toShelf').hidden = !shelf.all().length; }
 
 // ---------------- 操作 ----------------
 const cv = $('view');
@@ -143,10 +147,11 @@ cv.addEventListener('pointerdown', e => {
   try { cv.setPointerCapture(e.pointerId); } catch { /* 続ける */ }
   const x = e.clientX, y = e.clientY, p = mode === 'play' && !finishAt ? view.pick(x, y) : null;
   Object.assign(P, { id: e.pointerId, x, y, sx: x, sy: y, t: performance.now(), depth: 0, up: false, bit: false, yaw: view.yaw, pitch: view.pitch, dir: [0, 1] });
-  if (p && wood.on(p[0], p[1]) && wood.strokes < C.strokes) { P.kind = 'hold'; P.target = p; } else P.kind = 'turn'; wake();
+  if (p && wood.on(p[0], p[1]) && wood.strokes < C.strokes) { P.kind = 'hold'; P.target = p; } else { const q = mode === 'look' && view.pick(x, y); P.kind = q && wood.on(q[0], q[1]) ? 'light' : 'turn'; } wake();
 });
 cv.addEventListener('pointermove', e => {
   if (e.pointerId !== P.id) return; P.x = e.clientX; P.y = e.clientY; const dx = P.x - P.sx, dy = P.y - P.sy;
+  if (P.kind === 'light') { const x = clamp((P.x / innerWidth - 0.5) * 2.2, -0.86, 0.86), y = clamp((0.42 - P.y / innerHeight) * 2.2, -0.8, 0.8), z = 0.62, l = Math.hypot(x, y, z); view.light = [x / l, y / l, z / l]; wake(); }
   if (P.kind === 'turn') { view.yaw = clamp(P.yaw + dx * 0.006, -1.05, 1.05); view.pitch = clamp(P.pitch + dy * 0.003, -0.3, 0.35); wake(); }
   else if (P.kind === 'hold') { if (Math.hypot(dx, dy) > C.moveStart) { if (P.depth >= C.biteMin) startCut(); else { P.kind = 'slip'; view.tool = null; gauge(false); wake(); } } }
   if (P.kind === 'carve') { const p = view.pick(P.x, P.y); if (p) P.goal = p; gauge(true); }
@@ -163,17 +168,38 @@ addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.
 $('start').onclick = () => { snd.wake(); newWood(); };
 $('next').onclick = () => { snd.wake(); newWood(); };
 $('more').onclick = () => { snd.wake(); view.yaw = view.pitch = 0; result = ''; setMode('play'); hushed(); wake(); };
-$('top').onclick = goTitle;
+$('top').onclick = $('leave').onclick = goTitle;
+// ---------------- 棚 ----------------
+function goShelf() { reset(); $('empty').hidden = shelf.draw($('statues'), look) > 0; setMode('shelf'); hushed(); }
+function look(id) { // 棚の像を手に取る。木をなぞると明かりが動き、外をなぞると回る
+  const e = shelf.get(id); if (!e || e.old) return; snd.wake(); reset(); looking = e; wood = Wood.replay(e.s, e.log); view.setWood(wood); photo = null; result = 'found'; view.yaw = 0.16; view.pitch = 0;
+  about(e.k); $('about').textContent = tr('light'); $('count').textContent = tr('n', { n: e.n }); $('more').hidden = $('next').hidden = $('top').hidden = true; $('toShelf2').hidden = $('down').hidden = false; $('down').textContent = tr('down'); $('down').dataset.sure = ''; stage.classList.remove('light'); setMode('look');
+}
+$('toShelf').onclick = $('toShelf2').onclick = goShelf;
+$('down').onclick = () => { if (!$('down').dataset.sure) { $('down').dataset.sure = 1; $('down').textContent = tr('down2'); return; } shelf.remove(looking.id); goShelf(); };
+// 画面の木を、1 枚の絵に写す
+function picture(w, h, words) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), y0 = view.yaw, p0 = view.pitch, l0 = view.light; c.width = w; c.height = h; if (!l0) { view.yaw = 0.14; view.pitch = 0; } view.fine(true, view.hi); view.render();
+  const [mx, my] = view.screen([0, 0, BACK / 2]), sh = Math.min(innerHeight, view.scale * 3.1, innerWidth * h / w), sw = sh * w / h, sx = clamp(mx - sw / 2, 0, innerWidth - sw), sy = clamp(my - sh * 0.47, 0, innerHeight - sh);
+  for (const q of [$('room'), cv]) { const k = q.width / innerWidth; g.drawImage(q, sx * k, sy * k, sw * k, sh * k, 0, 0, w, h); }
+  if (words) {
+    const f = g.createLinearGradient(0, h * 0.72, 0, h); f.addColorStop(0, 'rgba(24,12,5,0)'); f.addColorStop(0.5, 'rgba(24,12,5,.8)'); f.addColorStop(1, 'rgba(24,12,5,.95)'); g.fillStyle = f; g.fillRect(0, h * 0.72, w, h * 0.28);
+    g.textAlign = 'center'; g.fillStyle = '#fbeed6'; words.forEach(([t, size, y]) => { g.font = `700 ${size}px Shippori, "Hiragino Mincho ProN", "Noto Serif", Georgia, serif`; g.fillText(t, w / 2, h * y, w * 0.9); });
+  }
+  view.yaw = y0; view.pitch = p0; view.model(); wake(0.1); return c;
+}
+const card = () => picture(1080, 1440, [[result === 'found' ? tr('k_' + wood.kind) : tr('still'), 62, 0.875], [tr('n', { n: wood.strokes }), 44, 0.92], [`${tr('title')}  #techgym`, 34, 0.965]]);
 $('stop').onclick = () => { if (!finishAt && wood.strokes) finish(false); };
 let on = store.get('mute') !== '1'; const paintSound = () => $('sound').setAttribute('aria-pressed', on);
 $('sound').onclick = () => { on = !on; store.set('mute', on ? 0 : 1); snd.setMuted(!on); snd.wake(); paintSound(); };
 
 // シェア：共有するのは Web 版の URL。文にはかならず #techgym を入れる
-const shareText = () => `${result === 'found' ? tr('found', { n: wood.strokes }) : result === 'still' ? `${tr('still')} ${tr('n', { n: wood.strokes })}` : tr('none')}\n${tr('title')} #techgym`;
+const shareText = () => `${result === 'found' ? `${tr('found', { n: wood.strokes })}\n${tr('k_' + wood.kind)}` : result === 'still' ? `${tr('still')} ${tr('n', { n: wood.strokes })}` : tr('none')}\n${tr('title')} #techgym`;
 $('share').onclick = async () => {
-  const text = shareText(), e = encodeURIComponent;
-  if (navigator.share && touch) { try { await navigator.share({ text, url: SHARE_URL }); return; } catch (x) { if (x.name === 'AbortError') return; } }
-  $('shX').href = `https://twitter.com/intent/tweet?text=${e(text)}&url=${e(SHARE_URL)}`; $('shLine').href = `https://line.me/R/msg/text/?${e(`${text} ${SHARE_URL}`)}`; $('shFb').href = `https://www.facebook.com/sharer/sharer.php?u=${e(SHARE_URL)}&hashtag=${e('#techgym')}`; $('shCopy').textContent = tr('copy'); $('links').hidden = false;
+  const text = shareText(), e = encodeURIComponent; let file = null;
+  if (result !== 'none') { const c = card(); photo = c.toDataURL('image/jpeg', 0.9); try { const b = atob(photo.split(',')[1]); file = new File([Uint8Array.from(b, x => x.charCodeAt(0))], 'busshi.jpg', { type: 'image/jpeg' }); } catch { /* 絵なしで送る */ } }
+  if (navigator.share && touch) { try { await navigator.share(file && navigator.canShare?.({ files: [file] }) ? { files: [file], text: `${text}\n${SHARE_URL}` } : { text, url: SHARE_URL }); return; } catch (x) { if (x.name === 'AbortError') return; } }
+  $('shX').href = `https://twitter.com/intent/tweet?text=${e(text)}&url=${e(SHARE_URL)}`; $('shLine').href = `https://line.me/R/msg/text/?${e(`${text} ${SHARE_URL}`)}`; $('shFb').href = `https://www.facebook.com/sharer/sharer.php?u=${e(SHARE_URL)}&hashtag=${e('#techgym')}`; $('shCopy').textContent = tr('copy'); $('shImg').hidden = result === 'none'; if (photo) $('shImg').href = photo; $('links').hidden = false;
 };
 $('shCopy').onclick = async () => { try { await navigator.clipboard.writeText(`${shareText()} ${SHARE_URL}`); $('shCopy').textContent = tr('copied'); } catch { /* 写せない設定 */ } };
 $('end').addEventListener('click', e => { if (!e.target.closest('#links, #share')) $('links').hidden = true; });
@@ -181,7 +207,7 @@ $('end').addEventListener('click', e => { if (!e.target.closest('#links, #share'
 // ---------------- 始まり ----------------
 const words = () => { document.title = tr('title'); $('how').href = `howto.html?lang=${lang}`; hint(); if (view && mode === 'title') repaint(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { snd.sleep(); if (P.kind === 'carve') endCut(); P.id = null; if (P.kind) { P.kind = ''; view.tool = null; gauge(false); } } else { if (mode !== 'title') snd.wake(); wake(); } });
-let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => view && mode !== 'none' && repaint(), 120); });
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => view && mode !== 'none' && mode !== 'shelf' && repaint(), 120); });
 await setLang(lang, false); picker($('lang'), words); words(); paintSound(); document.fonts?.ready.then(() => { if (view && mode === 'title') repaint(); });
 try {
   dpr = qs.get('q') === 'high' ? devicePixelRatio : Math.min(devicePixelRatio || 1, low ? 1.35 : 2); view = new View(cv, low); view.q = low ? 0 : 1; view.onrestore = () => wake(0.2); snd.setMuted(!on); view.yaw = 0.3; goTitle();

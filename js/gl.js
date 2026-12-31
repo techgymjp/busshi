@@ -119,7 +119,7 @@ void main(){ vec2 nd=gl_FragCoord.xy/uR*2.-1.; vec3 ro=vec3(0.,0.,uC.x), rd=norm
  float vg=1.-.42*dot(nd*vec2(.75,.8),nd*vec2(.75,.8)); col*=max(vg,.2); o=vec4(tone(col)+(hs(gl_FragCoord.xy)-.5)/160.,1.); }`;
 
 export const mul = (a, b) => { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; };
-const LIGHT = [-0.56, 0.45, 0.695];
+export const LIGHT = [-0.56, 0.45, 0.695];
 const MID = BACK / 2; // 像を回す軸の奥行き
 
 // 木の材質の絵。横が木目を横切る向き、縦が木目に沿う向き。どちらもつながる
@@ -249,7 +249,7 @@ export class View {
   render() {
     const gl = this.gl; if (gl.isContextLost() || !this.wood) return; this.upload();
     gl.viewport(0, 0, this.cv.width, this.cv.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    this.textures(); const M = this.model(), L = LIGHT, w = this.wood, f = w.face, ll = this.dirLocal(...L);
+    this.textures(); const M = this.model(), L = this.light || LIGHT, w = this.wood, f = w.face, ll = this.dirLocal(...L);
     let p = this.pw, u = p.u; gl.useProgram(p.p); gl.bindTexture(gl.TEXTURE_2D, this.tex);
     gl.uniformMatrix4fv(u.uM, false, M); gl.uniformMatrix4fv(u.uV, false, this.V); gl.uniform4fv(u.uP, w.phase); gl.uniform4f(u.uF, f.cx, f.cy, 0, 0); gl.uniform2fv(u.uD, w.decoy); gl.uniform4fv(u.uRip, this.rip);
     gl.uniform3fv(u.uL, ll); gl.uniform3fv(u.uE, this.toLocal(0, 0, this.D)); gl.uniform1f(u.uSun, this.sun); gl.uniform1i(u.uQ, this.sharp ? 2 : this.q);

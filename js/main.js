@@ -161,10 +161,10 @@ const stopWord = () => { $('stop').textContent = tr(wood instanceof Statue && wo
 function craft(k) {
   reset(); course = k; kept = null; job = null; if (k === 'mushin') return begin(new Blank(seed++));
   job = loadJob(k); if (k === 'yose' && !job) return goPick();
-  if (!job) { if (!qs.has('seed') && !shelf.all().length) while (kindOf(seed) !== 'nyorai') seed++; job = { way: k, s: seed++, st: 0, l: [[]], k: null }; }
+  if (!job) { if (!qs.has('seed') && !shelf.all().length) while (kindOf(seed) !== 'nyorai') seed++; job = { way: k, s: seed++, st: 0, l: [[]], k: null, v: 2 }; }
   resume();
 }
-const jobKind = () => (job.way === 'yose' ? 'nio' : kindOf(job.s)), jobOpt = () => ({ nata: job.way === 'nata', q: job.h });
+const jobKind = () => (job.way === 'yose' ? 'nio' : kindOf(job.s)), jobOpt = () => ({ nata: job.way === 'nata', q: job.h, v: job.v || 1 });
 function resume() {
   kept = job.k; const l = job.l.map(q => shelf.unpack(q || [])), st = job.st; whole = carved(job.s, jobKind(), st ? l : l.slice(0, 1), jobOpt()); if (st) whole.cutAt = whole.log.length - (l[1] || []).length;
   if (st === 2) { whole = carved(job.s, jobKind(), l.slice(0, 2), jobOpt()); const f = new Face(whole); f.run(l[2]); return begin(f); }
@@ -192,7 +192,7 @@ function nextStage() {
 // 像ができた。棚に置き、造り方ごとの続きへ
 function done() {
   const way = course, m = way === 'free' || way === 'ichi' || way === 'wari' ? '' : way; result = 'found'; showEnd(way === 'ichi' ? 'flip' : way === 'wari' ? 'split' : way === 'yose' ? 'gaze' : 'next', wood.kind, m); setMode('end'); hushed();
-  kept = shelf.add(wood, thumb(), m, { b: 1, l: job.l, q: job.h }); if (way === 'ichi' || way === 'wari') { job.st = 3; job.b = []; job.k = kept; store.set('w_' + way, JSON.stringify(job)); } else dropJob();
+  kept = shelf.add(wood, thumb(), m, { b: job.v || 1, l: job.l, q: job.h }); if (way === 'ichi' || way === 'wari') { job.st = 3; job.b = []; job.k = kept; store.set('w_' + way, JSON.stringify(job)); } else dropJob();
 }
 function toBack(f, t) { front = f; kept = job?.k || kept; turnTo(new Back(f), () => begin(wood), null, t); }
 // 裏をくり抜き終えた。明王などは内側から玉眼を入れ、表へ回して見る
@@ -216,7 +216,7 @@ function goPick() {
   given = new Set(); $('parts').replaceChildren(...[0, 1, 2, 3].map(i => { const b = document.createElement('button'); b.className = 'part'; b.setAttribute('aria-pressed', false); b.setAttribute('aria-label', `${tr('helper')} ${i + 1}`); b.onclick = () => { if (given.has(i)) given.delete(i); else if (given.size < C.helperMax) given.add(i); b.setAttribute('aria-pressed', given.has(i)); b.textContent = given.has(i) ? tr('helper') : ''; }; return b; }));
   setMode('pick'); hushed();
 }
-$('go').onclick = () => { snd.wake(); job = { way: 'yose', s: seed++, st: 0, l: [[]], k: null, h: [...given] }; resume(); };
+$('go').onclick = () => { snd.wake(); job = { way: 'yose', s: seed++, st: 0, l: [[]], k: null, h: [...given], v: 2 }; resume(); };
 // 玉眼：暗い目の穴に、内側から水晶をはめ、表へ回す
 let gem = null; const close = f => { const z = near(f.face); return { k: z.k * 0.86, y: z.y }; };
 function openEyes(o) { const w = wood; reset(); wood = w; gem = o; view.yaw = view.pitch = 0; view.eye = { p: eyes(w), on: 0, back: true }; setMode('eyes'); hushed(); zoomTo({ k: 1, y: 0 }, close(w), () => { hint(); wake(); }); }

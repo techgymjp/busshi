@@ -6,7 +6,7 @@ const UNITS = {
   // Google 公式のテスト用広告ユニット
   test: { interstitial: 'ca-app-pub-3940256099942544/1033173712', rewarded: 'ca-app-pub-3940256099942544/5224354917', banner: 'ca-app-pub-3940256099942544/6300978111' },
   // 本番の広告ユニット（AdMob の「仏師」Android）。空の種類は、本番のビルドでは出さない
-  production: { interstitial: '', rewarded: '', banner: 'ca-app-pub-6411535997477460/3019086867' },
+  production: { interstitial: 'ca-app-pub-6411535997477460/2916601355', rewarded: 'ca-app-pub-6411535997477460/8823534151', banner: 'ca-app-pub-6411535997477460/3019086867' },
 };
 const RETRY_MS = 20000; // 読み込みに失敗したら、少し待って再挑戦する
 

@@ -33,7 +33,10 @@ function make() {
     screen() { unoffer(); bar(); },
     words() { $('privacy').href = g.lang() === 'ja' ? 'https://techgym.jp/privacy-policy/' : 'https://techgym.jp/privacy-policy-en/'; },
     offer(f) { unoffer(); if (!ads?.canReward) return; const m = g.mode(); wait = setTimeout(() => { if (g.mode() !== m || busy) return; $('redo').hidden = false; $('count').style.visibility = 'hidden'; $('redo').onclick = () => { unoffer(); via(f, 'reward'); }; wait = setTimeout(unoffer, STAY); }, OFFER); },
-    share: (text, url) => plug.Share.share({ text: `${text}\n${url}` }).catch(() => {}), // 閉じただけの時も、ここへ来る
+    async share(text, url, photo) { // 像の絵（data: の JPEG）は、一時置き場に書いてから渡す。書けない時は、文だけで送る
+      const o = { text: `${text}\n${url}` }; if (photo) try { o.files = [(await plug.Filesystem.writeFile({ path: 'busshi.jpg', data: photo.split(',')[1], directory: 'CACHE' })).uri]; } catch { /* 絵なし */ }
+      await plug.Share.share(o).catch(() => {}); // 閉じただけの時も、ここへ来る
+    },
     start(o) {
       g = o; $('pause').hidden = $('fine').hidden = false; $('ver').textContent = APP_VERSION; $('pause').onclick = pause;
       $('resume').onclick = () => via(() => { unpause(); g.wake(0.5); }); $('quit').onclick = () => via(() => { unpause(); g.goTitle(); });

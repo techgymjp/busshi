@@ -44,6 +44,12 @@ export const C = {
   tapDeep: 0.030,       // 小造り：一打の深さ
   faceSize: 0.085,      // 仕上げ（顔）：一打の大きさと深さ
   faceDeep: 0.026,
+  solidSize: 0.125,     // 立体の像：体と顔の、一打の大きさと深さ
+  solidDeep: 0.034,
+  solidFace: 0.040,
+  solidFaceDeep: 0.018,
+  toneSolid: 0.055,     // 立体の像：残りがこの厚みより薄くなると、音が高くなり始める
+  solidRate: 0.4,       // 「彫る」で、立体の像の木が出る割合（1 体目を彫った後）
   backSize: 0.12,       // 裏から中をくり抜く：一打の大きさと深さ
   backDeep: 0.055,
   wallThick: 0.15,      // くり抜いた後に残す、壁の厚み
@@ -68,7 +74,7 @@ export const C = {
 
   // BGM
   musicVolume: 0.6,     // 曲の大きさ
-  musicDuck: 0.12,      // 木をたたく時、削る時に、曲をこの割合まで下げる
+  musicDuck: { ten: 0.12, cut: 0.6, body: 0.32, face: 0.24, title: 0.3, end: 0.5 }, // 木をたたく時、削る時に、曲をこの割合まで下げる。音を聞き分ける場面ほど小さく
   musicTap: 1.1,        // たたいた後、曲を下げておく長さ（秒）
   musicQuiet: 4,        // 残りの刀がこの数になったら音を減らし始め、最後の一刀の前で無音にする
 

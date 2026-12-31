@@ -31,7 +31,7 @@ const face = (X, y, z) => {
   d = U(d, BROW_(x, y, z), 0.17);
   d = Sub(d, el(x, y, z, 0.42, 0.16, 1.10, 0.30, 0.13, 0.20), 0.16); // 目のくぼみ
   d = U(d, el(x, y, z, 0.41, 0.02, 0.70, 0.31, 0.19, 0.265), 0.09); // まぶた
-  if (z > 0.4) { const t = (x - 0.42) / 0.30, yl = -0.075 + 0.075 * t * t + 0.030 * t, w = smooth(1.06, 0.86, abs(t)); d += 0.040 * G((y - yl) / 0.017) * w + 0.014 * smooth(0, -0.02, y - yl) * smooth(-0.12, -0.03, y - yl) * w; d += 0.010 * G((y - yl - 0.155 + 0.05 * t * t) / 0.016) * smooth(1.1, 0.7, abs(t)); } // 半眼の線と、まぶたの線
+  if (z > 0.4) { const t = (x - 0.42) / 0.30, yl = -0.075 + 0.075 * t * t + 0.030 * t, w = smooth(1.06, 0.86, abs(t)); d += 0.040 * G((y - yl) / 0.021) * w + 0.014 * smooth(0, -0.02, y - yl) * smooth(-0.12, -0.03, y - yl) * w; d += 0.010 * G((y - yl - 0.155 + 0.05 * t * t) / 0.016) * smooth(1.1, 0.7, abs(t)); } // 半眼の線と、まぶたの線
   let n = cone(x, y, z, [0, 0.28, 0.98], [0, -0.28, 1.21], 0.070, 0.085); n = U(n, el(x, y, z, 0, -0.31, 1.18, 0.105, 0.085, 0.12), 0.06); n = U(n, el(x, y, z, 0.125, -0.335, 1.05, 0.070, 0.062, 0.10), 0.05); d = U(d, n, 0.09);
   d = Sub(d, el(x, y, z, 0.062, -0.402, 1.13, 0.036, 0.022, 0.05), 0.02);
   d = Sub(d, cone(x, y, z, [0, -0.45, 1.13], [0, -0.57, 1.13], 0.022, 0.030), 0.05);
@@ -43,16 +43,16 @@ const EAR = curve([[1.00, 0.22, -0.10, 0.045], [1.09, 0.34, -0.22, 0.050], [1.13
 const EAR_ = lazy(EAR, 0.1);
 const ear = (X, y, z) => { const x = abs(X); let d = EAR_(x, y, z); d = U(d, el(x, y, z, 1.00, 0.02, -0.24, 0.075, 0.32, 0.17), 0.06); d = U(d, el(x, y, z, 1.01, -0.52, -0.14, 0.060, 0.34, 0.115), 0.06); d = U(d, el(x, y, z, 0.99, -0.02, -0.05, 0.05, 0.10, 0.06), 0.05); return d; };
 const hair = (x, y, z) => { // 髪と、頭の上の一つのまげ、細い帯
-  let d = el(x, y, z, 0, 0.30, -0.20, 1.045, 1.12, 1.16); const line = 0.70 + 0.10 * G(x / 0.2) - 0.42 * smooth(0.45, 1.0, abs(x)) + (z < 0 ? z * 0.65 : 0); d = I(d, line - y, 0.05);
+  let d = el(x, y, z, 0, 0.30, -0.20, 1.045, 1.12, 1.16); const line = 0.70 + 0.10 * G(x / 0.2) - 0.42 * smooth(0.45, 1.0, abs(x)) + (z < 0 ? z * 0.65 : 0); d = I(d, line - y, 0.09);
   const a = atan2(x, z + 0.2); d += 0.010 * abs(sin(a * 17 + y * 0.8)) - 0.006;
   let t = el(x, y, z, 0, 1.64, -0.30, 0.38, 0.36, 0.38); const b = atan2(x, z + 0.3); t += 0.012 * abs(sin(b * 6 + y * 1.6)); d = U(d, t, 0.10); d = U(d, hypot(hypot(x, z + 0.27) - 0.27, y - 1.40) - 0.055, 0.03);
-  const band = 0.93 + 0.05 * G(x / 0.35) + (z < 0.3 ? (z - 0.3) * 0.18 : 0), e = el(x, y, z, 0, 0.30, -0.20, 1.10, 1.175, 1.215); d = min(d, max(e, abs(y - band) - 0.060)); // 帯
+  const band = 0.93 + 0.05 * G(x / 0.35) + (z < 0.3 ? (z - 0.3) * 0.18 : 0), e = el(x, y, z, 0, 0.30, -0.20, 1.10, 1.175, 1.215); d = U(d, I(e, abs(y - band) - 0.070, 0.06), 0.035); // 帯
   let o = el(x, y, z, 0, 1.03, 0.86, 0.17, 0.19, 0.09); const q = hypot(x, y - 1.03), w = atan2(x, y - 1.03); o += 0.018 * (0.5 + 0.5 * cos(w * 8)) * smooth(0.05, 0.12, q); o = U(o, el(x, y, z, 0, 1.03, 0.93, 0.055, 0.055, 0.06), 0.01); return U(d, o, 0.02);
 };
 const { c: hc, s: hs, pitch, roll, yaw } = HEAD, cp = cos(pitch), sp = sin(pitch), cr = cos(roll), sr = sin(roll), cy = cos(yaw), sy = sin(yaw);
 const head = (x, y, z) => {
   x = (x - hc[0]) / hs; y = (y - hc[1]) / hs; z = (z - hc[2]) / hs; let a = x * cr + y * sr; y = -x * sr + y * cr; x = a; a = x * cy + z * sy; z = -x * sy + z * cy; x = a; a = y * cp + z * sp; z = -y * sp + z * cp; y = a;
-  const r = hypot(x, y - 0.3, z); if (r > 2.6) return (r - 2.2) * hs; return min(U(face(x, y, z), ear(x, y, z), 0.05), hair(x, y, z)) * hs;
+  const r = hypot(x, y - 0.3, z); if (r > 2.6) return (r - 2.2) * hs; return U(U(face(x, y, z), ear(x, y, z), 0.05), hair(x, y, z), 0.026) * hs;
 };
 // 指。付け根から先まで、二つの節で曲がる
 const finger = (P, r) => curve(P.map((p, i) => [...p, r * (1.10 - 0.11 * i)]), 7);
@@ -81,11 +81,13 @@ const torso = (x, y, z) => {
   d += 0.004 * G(x / 0.010) * smooth(0.05, 0.12, y) * smooth(0.30, 0.22, y); d = Sub(d, el(x, y, Z, 0, -0.035, 0.108, 0.010, 0.013, 0.014), 0.02);
   return d;
 };
+for (const k in F) for (const p of F[k]) { p[0] += 0.022; p[1] -= 0.018; p[2] -= 0.068; } // 手ぜんたいの置き場所
+for (const [n, k, to] of [['i', 0.6, [-0.128, 0.552, 0.22]], ['m', 0.6, [-0.150, 0.588, 0.20]]]) { const P = F[n], q = [...to, P.at(-1)[3]], e = 1e-3; for (let i = 0; i < 30; i++) { const d = head(q[0], q[1], q[2]) - q[3] * k; const g = [0, 1, 2].map(a => { const b = q.slice(); b[a] += e; return (head(b[0], b[1], b[2]) - d - q[3] * k) / e; }), l = hypot(...g) || 1; for (let a = 0; a < 3; a++) q[a] -= g[a] / l * d * 0.6; } const D = [0, 1, 2].map(a => q[a] - P.at(-1)[a]); P.forEach((p, i) => { const t = (i / (P.length - 1)) ** 1.5; for (let a = 0; a < 3; a++) p[a] += D[a] * t; }); }
 const F_ = Object.values(F).map(p => lazy(p, 0.02)), L_ = Lh.map(p => lazy(p, 0.02));
 const arms0 = (x, y, z) => {
   let a = limb(x, y, z, [[-0.248, 0.345, -0.015, 0.060], [-0.294, 0.14, 0.09, 0.052], [-0.318, -0.070, 0.215, 0.043]], 0.03);
-  a = U(a, limb(x, y, z, [[-0.318, -0.070, 0.215, 0.046], [-0.296, 0.09, 0.248, 0.049], [-0.240, 0.325, 0.278, 0.032]], 0.03), 0.025);
-  let h = el(x, y, z, -0.230, 0.402, 0.286, 0.046, 0.058, 0.030); a = U(a, h, 0.035); for (const f of F_) a = U(a, f(x, y, z), 0.007);
+  a = U(a, limb(x, y, z, [[-0.318, -0.070, 0.215, 0.046], [-0.290, 0.09, 0.222, 0.049], [-0.220, 0.307, 0.212, 0.032]], 0.03), 0.025);
+  let h = el(x, y, z, -0.208, 0.384, 0.218, 0.046, 0.058, 0.030); a = U(a, h, 0.035); for (const f of F_) a = U(a, f(x, y, z), 0.007);
   let b = limb(x, y, z, [[0.248, 0.345, -0.015, 0.060], [0.312, 0.14, 0.005, 0.050], [0.335, -0.03, 0.075, 0.045]], 0.03);
   b = U(b, limb(x, y, z, [[0.335, -0.03, 0.075, 0.045], [0.270, -0.055, 0.215, 0.044], [0.172, -0.085, 0.325, 0.029]], 0.03), 0.025);
   b = U(b, el(x, y, z, 0.135, -0.105, 0.340, 0.048, 0.050, 0.026), 0.03); for (const f of L_) b = U(b, f(x, y, z), 0.007);
@@ -101,7 +103,7 @@ const legs = (x, y, z) => {
   let e = limb(x, y, z, [[-0.105, -0.215, -0.03, 0.115], [-0.26, -0.195, 0.13, 0.104], [-0.385, -0.175, 0.235, 0.084]], 0.04); // 組んだ脚
   e = U(e, limb(x, y, z, [[-0.385, -0.175, 0.235, 0.082], [-0.13, -0.195, 0.325, 0.078], [0.125, -0.200, 0.375, 0.052]], 0.04), 0.045);
   { const t = (y + 0.17) * 20 + (x + 0.36) * 5.5 - 9 * (x + 0.36) ** 2, w = smooth(-0.40, -0.30, x) * smooth(0.13, 0.02, x) * smooth(0.17, 0.27, z); e -= 0.0060 * crease(t) * w; } // すねを巻くひだ
-  { const u = x - 0.178, t = (y + 0.34) * 10.5 + 7 * sqrt((u - 0.02) ** 2 + 0.0012) - 5 * u, w = smooth(-0.33, -0.42, y) * smooth(-0.90, -0.80, y); d -= 0.0032 * crease(t) * w; }
+  { const u = x - 0.178, t = u * 15 + (y + 0.34) * 2.6 + 6 * u * u, w = smooth(-0.36, -0.50, y) * smooth(-0.90, -0.78, y) * smooth(0.10, 0.03, abs(u - 0.005)); d -= 0.0034 * crease(t) * w; }
   return U(d, e, 0.022);
 };
 const feet = (x, y, z) => {
@@ -111,9 +113,10 @@ const feet = (x, y, z) => {
 };
 const cloth = (x, y, z) => { // 台にかかる布。二段。広い面と、折り返しの谷がかわるがわる来る
   const q = hypot(x / 1.12, z + 0.04), a0 = atan2(x / 1.12, z + 0.04), v = -0.27 - y;
-  const tier = (R, lo, n, ph, amp) => { const t = (a0 + 0.13 * sin(a0 * 3 + ph) + 0.06 * sin(a0 * 7 + ph * 2)) * n / PI * 2 + ph + 0.10 * sin(v * 5 + a0 * 4), u = t - floor(t) - 0.5, f = 1 - 0.85 * G(u / 0.13) - 0.25 * G((abs(u) - 0.5) / 0.22), hem = lo + 0.030 * G(u / 0.16) - 0.012 * cos(u * 2 * PI) + 0.018 * sin(a0 * 2 + ph);
-    return max((q - (R + 0.050 * smooth(0, 0.65, v) + amp * f * smooth(0.03, 0.30, v)) + 0.16 * smooth(0.07, -0.05, v)) * 0.62, hem - y, y + 0.215); };
-  return min(tier(0.285, -0.66, 4, 0.35, 0.036), tier(0.262, -0.945, 5, 0.8, 0.032));
+  const tier = (R, lo, n, ph, amp, sag) => { const t = (a0 + 0.24 * sin(a0 * 2 + ph) + 0.10 * sin(a0 * 5 + ph * 2)) * n / PI * 2 + ph + 0.16 * sin(v * 4 + a0 * 3), u = t - floor(t) - 0.5, k = 0.55 + 0.45 * sin(floor(t) * 2.4 + ph), f = 1 - (0.5 + 0.4 * k) * G(u / 0.15) - 0.25 * G((abs(u) - 0.5) / 0.24), hem = lo + 0.034 * k * G(u / 0.17) - 0.014 * cos(u * 2 * PI) + 0.026 * sin(a0 * 2 + ph);
+    const c = x + 0.06, sw = sag * G(c / 0.17) * smooth(0, 0.12, z) * smooth(0.02, 0.10, v), bow = 0.011 * crease((y + 3.4 * c * c) * 10.5) * sw;
+    return max((q - (R + 0.050 * smooth(0, 0.65, v) + amp * f * smooth(0.03, 0.30, v) * (1 - 0.75 * sw) + bow) + 0.16 * smooth(0.07, -0.05, v)) * 0.60, hem - y, y + 0.215); };
+  return min(tier(0.288, -0.70, 3.5, 0.35, 0.034, 1), tier(0.262, -0.945, 4.5, 0.8, 0.032, 0));
 };
 const skirt = (x, y, z) => { // 腰の布と帯
   const Z = z + 0.10; let d = el(x, y, Z, 0, -0.245, -0.03, 0.235, 0.135, 0.185); const t = (y + 0.10 * cos(x * 9)) * 17 + 8 * abs(x) ** 1.5; d -= 0.006 * pleat(t) * smooth(-0.13, -0.18, y);
@@ -144,3 +147,5 @@ export function sculpt(w, h, x0, x1, y0, y1, dir = 1, j0 = 0, j1 = h) {
     const x = x0 + (x1 - x0) * i / (w - 1), y = y0 + (y1 - y0) * j / (h - 1); let z = 0.52, d = 0; for (let n = 0; n < 160 && z > -0.52; n++) { d = map(x, y, z * dir); if (d < 0.0006) break; z -= d * 0.8; } if (z > -0.52 && d < 0.004) o[(j - j0) * w + i] = z * ZK;
   } return o;
 }
+// 頭（顔の段階で彫る所）か。手や肩は入れない
+export const SKULL = (x, y, z) => { x /= FIT; y = y / FIT - LIFT; z /= FIT; return y > 0.47 && head(x, y, z) < 0.004; };

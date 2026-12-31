@@ -93,7 +93,8 @@ class Tapped extends Wood { // 叩いて彫る木に共通の部分
 
 export class Statue extends Tapped {
   constructor(seed, kind, o = {}) {
-    super(seed, kind, true); this.setup(seed, this.kind); this.v1 = o.v === 1; const b = this.form = body(seed, this.kind); this.face = b.head; this.gx = 0; this.gy = b.head.cy; const pt = new Uint8Array(N);
+    super(seed, kind, true); if (o.bare) { Object.assign(this, { seed, free: true, limit: 999, strokes: 0, flaking: [], cut: null, decoy: [9, 9], core: 1 }); return; } // 立体の像（solid.js）は、自分で形を持つ
+    this.setup(seed, this.kind); this.v1 = o.v === 1; const b = this.form = o.form || body(seed, this.kind); this.face = b.head; this.gx = 0; this.gy = b.head.cy; const pt = new Uint8Array(N);
     for (let i = 0; i < N; i++) { const q = b.at(X(i), Y(i)); pt[i] = q.part; this.ins[i] = q.h >= 0 ? 1 : 0; this.lock[i] = q.head && !o.nata ? 1 : 0; this.S[i] = q.h < 0 ? MIDZ : MIDZ + q.h; }
     for (let i = 0, seen = new Uint8Array(N); i < N; i++) if (!this.ins[i] && !seen[i]) { const l = reach([i], k => !this.ins[k]).list; for (const k of l) seen[k] = 1; if (l.length < 130) for (const k of l) { this.ins[k] = 1; this.S[k] = this.S[k - 1]; this.lock[k] = this.lock[k - 1]; pt[k] = pt[k - 1]; } } // 針の先ほどの穴は、ふさぐ
     { const s = reach([this.ins.indexOf(1)], k => this.ins[k]).seen; for (let i = 0; i < N; i++) if (this.ins[i] && !s[i]) { this.ins[i] = this.lock[i] = 0; this.S[i] = MIDZ; } } // 像から離れた、小さな切れはしは置かない

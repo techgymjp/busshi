@@ -288,5 +288,5 @@ export class Blank extends Wood {
 // 割矧ぎ。木の横から見た木目のかたむき（ラジアン）。まっすぐな木はない
 export const tiltOf = seed => { const r = rng(seed ^ 0x6C8E9CF5), a = 0.06 + 0.06 * r(); return r() < 0.5 ? -a : a; };
 // 玉眼を入れる像と、目の場所
-export const glassy = w => w.kind === 'myoo' || w.kind === 'nio' || w.kind === 'tenbu' && !w.maiden;
+export const glassy = w => ['fudo', 'bishamon', 'nio2', 'muchaku'].includes(w.kind) || w.kind === 'myoo' || w.kind === 'nio' || w.kind === 'tenbu' && !w.maiden;
 export function eyes(w) { const f = w.face, c = cos(f.rot), s = sin(f.rot), v = f.eyeY - 0.03; return [-0.41, 0.41].map(u => [f.cx + (u * c - v * s) * f.s, f.cy + (u * s + v * c) * f.s]); }

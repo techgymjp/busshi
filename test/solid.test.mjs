@@ -1,8 +1,22 @@
 // 立体の像：どの向きからも彫れる。聞かずに叩き続けると、ゆがむ。手順から同じ像が戻る。
 import assert from 'assert'; import fs from 'fs';
 globalThis.localStorage = { d: {}, getItem(k) { return this.d[k] ?? null; }, setItem(k, v) { this.d[k] = String(v); }, removeItem(k) { delete this.d[k]; } }; globalThis.navigator ??= { language: 'ja' }; globalThis.location ??= { search: '' };
-const { load, solid, block, Solid, SOLIDS } = await import('../js/solid.js'), { C } = await import('../js/config.js'), shelf = await import('../js/shelf.js');
+const { load, solid, block, Solid, Hollow, SOLIDS, eyesOf, splitAt } = await import('../js/solid.js'), { C } = await import('../js/config.js'), shelf = await import('../js/shelf.js');
 const read = async u => { const b = fs.readFileSync(new URL('../' + u, import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+// 工房：くり抜いても穴は開かない。鉈彫りは形より深く入らない。弟子の仕事も、同じ手順なら同じ像
+function craft(k, m, b, s) {
+  const ways = Object.keys(C.crafts).filter(w => C.crafts[w].includes(k)), same = (a, c) => a.pos.every((v, i) => Math.abs(v - c.pos[i]) < 1e-6);
+  if (ways.includes('ichi') || ways.includes('wari') || ways.includes('yose')) {
+    const h = new Hollow(s), P0 = h.base.slice(); let n = 0; h.quiet = true; for (let q = 0; q < 3 && !h.good; q++) for (let y = 1.15; y > -0.6; y -= 0.09) for (let x = -0.5; x < 0.5; x += 0.08) for (let z = 0; z < 8; z++) { const p = h.ray([x, y, 3], [0, 0, -1]); if (!p || h.tap(p) > 0.85 || !h.strike(p, !z)) break; n++; } h.quiet = false; h.shade();
+    assert(h.good, k + ' くり抜ける ' + h.done); assert(h.R.reduce((a, v) => a + (v > 0.05), 0) > 300, '中が抜けていない'); const g = new Hollow(s).run(shelf.unpack3(shelf.pack3(h.log))); assert(same(g, h), '裏の続きがちがう'); let deep = 0; for (let i = 0; i < m.n; i++) { deep = Math.max(deep, P0[i * 3 + 2] - h.pos[i * 3 + 2]); assert(h.pos[i * 3 + 2] <= P0[i * 3 + 2] + 1e-6 && h.pos[i * 3 + 2] >= P0[i * 3 + 2] - h.R[i] - 1e-6); }
+    let thin = 9; for (let y = 1; y > -0.6; y -= 0.05) for (let x = -0.4; x < 0.41; x += 0.05) { const p = h.ray([x, y, 3], [0, 0, -1]); if (!p) continue; let i = 0, e = 9; for (let j = 0; j < m.n; j++) { const d = (h.pos[j * 3] - p[0]) ** 2 + (h.pos[j * 3 + 1] - p[1]) ** 2 + (h.pos[j * 3 + 2] - p[2]) ** 2; if (d < e) { e = d; i = j; } } if (h.R[i] < 0.05) continue; const o = s.ray([-x, y, 3], [0, 0, -1]); if (o) thin = Math.min(thin, o[2] + p[2] + 0.72); } console.log(k, '裏', n, h.done.toFixed(2), '深さ', deep.toFixed(2), '壁', thin.toFixed(3)); assert(thin > 0.02, '穴が開く');
+    if (m.face.head) for (const e of eyesOf(h)) assert(h.ray([e[0], e[1], 3], [0, 0, -1]), '目の穴に触れる');
+  }
+  if (ways.includes('nata')) { const c = new Solid(b.mesh, 5, b); c.scoop = true; c.stand(true); carveAll(c); const lo = c.marks(); assert(c.L.every((l, i) => l >= Math.min(lo[i], 0.0004) - 1e-6)); console.log(k, '鉈', c.strokes, c.done.toFixed(2)); const id = shelf.add(c, 'x', 'nata', { b: 2, l: [shelf.pack(b.log), shelf.pack3(c.log)] }); assert(same(c, shelf.rebuild(shelf.get(id)))); }
+  if (ways.includes('yose')) { const o = { q: [1, 2] }, l = [b.log, []], a = solid(k, 5, l, o), c = solid(k, 5, l, o), z = solid(k, 5, l); assert(same(a, c) && a.done > z.done + 0.2, '弟子の分だけ進む'); }
+  if (ways.includes('wari')) for (const t of [0.036, -0.036, 0.072, -0.072]) { const z = splitAt(s, t); let f = 0, r = 0; for (let i = 0; i < m.n; i++) if (m.P[i * 3 + 2] - z + t * m.P[i * 3 + 1] > 0) f++; else r++; assert(f > m.n * 0.2 && r > m.n * 0.1, '片方だけになる'); }
+}
+const carveAll = c => { c.quiet = true; for (let a = 0; a < 6.2; a += Math.PI / 2) { const s = Math.sin(a), k = Math.cos(a); for (let y = 1.15; y > -1.2; y -= 0.09) for (let x = -0.6; x < 0.6; x += 0.09) for (let z = 0; z < 3; z++) { const p = c.ray([x * k + 3 * s, y, -0.36 - x * s + 3 * k], [-s, 0, -k]); if (!p || c.tap(p) > 0.85 || !c.strike(p, !z)) break; } } c.quiet = false; c.shade(true); };
 // 像の名前を渡すと、その像だけを調べる（いくつかに分けて同時に走らせられる）
 const only = process.argv.slice(2); assert(only.every(k => SOLIDS[k])); for (const k of only.length ? only : Object.keys(SOLIDS)) {
   const m = await load(k, read); assert(Array.from({ length: m.n }, (_, i) => i * 3).every(i => Math.abs(m.P[i]) < 0.85 && Math.abs(m.P[i + 1]) <= 1.2 && Math.abs(m.P[i + 2] + 0.36) < 0.36 + m.deep), '木からはみ出す'); if (k === 'hanka') assert.equal(m.deep, 0.17, '前からの棚の像が変わる'); assert(m.n < 65536 && m.ix.length / 3 < 120000);
@@ -18,5 +32,6 @@ const only = process.argv.slice(2); assert(only.every(k => SOLIDS[k])); for (con
   bad.part = 1; carve(bad, 9, 2); thorn(bad, '聞かない');
   good.part = 1; carve(good, 0.85, 0); thorn(good, 'よく聞く'); console.log(k, '顔', good.done.toFixed(2), good.odd.toFixed(3)); assert(good.done > 0.9 && good.odd < 0.12);
   const id = shelf.add(good, 'x', '', { b: 2, l: [shelf.pack(b.log), shelf.pack3(good.logs[0]), shelf.pack3(good.logs[1])] }), r = shelf.rebuild(shelf.get(id)); assert(id && r.kind === k); assert(r.pos.every((v, i) => Math.abs(v - good.pos[i]) < 1e-6), '棚の像がちがう'); assert(r.nor.every((v, i) => Math.abs(v - good.nor[i]) < 40)); console.log('棚の大きさ', localStorage.d['busshi.shelf']?.length);
+  craft(k, m, b, good);
 }
 console.log('ok');

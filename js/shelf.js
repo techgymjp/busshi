@@ -20,7 +20,7 @@ export const add = (wood, img, m, o) => { const e = { v: VERSION, id: Date.now()
 export const get = id => { const e = all().find(e => e.id === id); return e && { ...e, old: e.v !== VERSION || !e.b && ['yose', 'nata'].includes(e.m) }; };
 export const how = e => (e.m === 1 ? 'ichi' : e.m);
 export const mark = (id, o) => put(all().map(e => (e.id === id ? { ...e, ...o } : e))); // 造り方（m）や玉眼（g）を書き足す
-export const rebuild = e => (SOLIDS[e.k] ? solid(e.k, e.s, steps(e.l)) : e.b ? carved(e.s, e.k, e.l.map(l => l && unpack(l)), { nata: e.m === 'nata', q: e.q, v: e.b }) : Wood.replay(e.s, unpack(e.l)));
+export const rebuild = e => (SOLIDS[e.k] ? solid(e.k, e.s, steps(e.l), { nata: e.m === 'nata', q: e.q }) : e.b ? carved(e.s, e.k, e.l.map(l => l && unpack(l)), { nata: e.m === 'nata', q: e.q, v: e.b }) : Wood.replay(e.s, unpack(e.l)));
 export const remove = id => put(all().filter(e => e.id !== id));
 export function draw(box, open) {
   const a = all().reverse(); box.replaceChildren(...a.map(e => { const b = document.createElement('button'), m = new Image(), s = document.createElement('span'), n = document.createElement('small'); b.className = 'statue'; m.src = e.i; m.alt = ''; s.textContent = tr('k_' + plain(e.k)); n.textContent = [!e.b && tr('n', { n: e.n }), e.m && tr(how(e))].filter(Boolean).join(' · '); b.append(m, s, n); b.onclick = () => open(e.id); return b; }));

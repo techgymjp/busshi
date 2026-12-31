@@ -1,7 +1,7 @@
 // 進行・操作・結果とシェア
 import { C } from './config.js';
 import { Statue, Face, Back, carved } from './statue.js';
-import { plain, SOLIDS, Solid, solid, load as loadSolid, got } from './solid.js';
+import { plain, SOLIDS, Solid, Hollow, solid, eyesOf, splitAt, load as loadSolid, got } from './solid.js';
 import { Wood, Blank, kindOf, tiltOf, glassy, eyes, SY, BACK, NX, NY } from './wood.js';
 import { View, mul, LIGHT } from './gl.js';
 import * as snd from './audio.js';
@@ -124,7 +124,8 @@ function endCut() {
 let hintStep = 0, course = 'free', front = null, spin = null, halve = null, job = null, pan = null, aim = 0, tilt = 0, tries = 0, day = '', kept = null; // course: free（彫る。全身の像）/ daily（今日の十刀）/ 工房の造り方（ichi nata wari yose mushin）。job: 工房で途中までの仕事。front: 裏を彫っている間の、表の木
 const scene = () => (mode === 'play' ? course === 'daily' ? 'ten' : wood.part || wood instanceof Face ? 'face' : wood.free && !wood.stage ? 'cut' : 'body' : mode === 'split' ? 'cut' : mode === 'eyes' ? 'face' : (mode === 'end' && result === 'found') || mode === 'look' ? 'end' : 'title'); // 曲の場面
 const hushed = () => snd.scene(scene()) || snd.mood(result === 'none' || course === 'mushin' && mode === 'play' ? 0 : mode === 'play' ? clamp((wood.limit - wood.strokes - 1) / C.musicQuiet, 0, 1) : 1);
-function hint() { $('hint').textContent = mode === 'eyes' ? tr('eyeHint') : mode === 'split' ? tr(tries ? 'slip' : 'wedge') : wood?.free ? (wood.stage && wood.strokes - (wood.hintAt || 0) > 24 ? '' : wood.part || wood instanceof Face ? tr('hs3') : wood instanceof Back ? tr('hollow') : !wood.stage ? tr('hs1') : wood.scoop ? tr('d_nata') : tr('hs2')) : !wood?.strokes && course === 'mushin' ? tr('d_mushin') : hintStep ? tr('h' + hintStep) : ''; }
+const isBack = w => w instanceof Back || !!w?.inner; // 裏から中をくり抜いている
+function hint() { $('hint').textContent = mode === 'eyes' ? tr('eyeHint') : mode === 'split' ? tr(tries ? 'slip' : 'wedge') : wood?.free ? (wood.stage && wood.strokes - (wood.hintAt || 0) > 24 ? '' : wood.part || wood instanceof Face ? tr('hs3') : isBack(wood) ? tr('hollow') : !wood.stage ? tr('hs1') : wood.scoop ? tr('d_nata') : tr('hs2')) : !wood?.strokes && course === 'mushin' ? tr('d_mushin') : hintStep ? tr('h' + hintStep) : ''; }
 function marks() { const n = wood.strokes; $('marks').replaceChildren(...Array.from({ length: wood.limit > 90 ? 0 : wood.limit }, (_, i) => { const e = document.createElement('i'); if (i >= wood.limit - n) e.className = 'used'; return e; })); $('marks').setAttribute('aria-label', `${wood.limit - n} / ${wood.limit}`); }
 // 何の像かは、出てきた後に言う。はじめの 1 体だけは、いちばん飾りのない如来の木を選ぶ
 function about(k, m) { k = k && plain(k); $('say').textContent = k ? tr('k_' + k) + (m ? ` · ${tr(m)}` : '') : result === 'still' ? tr('still') : ''; $('about').textContent = k ? tr('t_' + (m || k)) : ''; }
@@ -158,29 +159,31 @@ function goCraft() {
 }
 // 途中でやめても続きから。木の種と手順だけを残す。st 0:シルエット 1:小造り 2:顔 3:裏
 const loadJob = k => { try { const j = JSON.parse(store.get('w_' + k)); return j?.l ? j : null; } catch { return null; } };
-function keepJob() { if (!job || job.way !== course || !wood.free) return; if (job.d) job.l[job.st] = (job.st ? shelf.pack3 : shelf.pack)(wood.log); else if (job.st < 3) job.l[job.st] = shelf.pack(wood.stage || !job.st ? wood.log.slice(job.st === 1 ? wood.cutAt : 0, job.st === 0 && wood.cutAt ? wood.cutAt : undefined) : []); else job.b = shelf.pack(wood.log); job.k = kept; store.set('w_' + course, JSON.stringify(job)); }
+function keepJob() { if (!job || job.way !== course || !wood.free) return; if (job.st === 3) job.b = (wood.solid ? shelf.pack3 : shelf.pack)(wood.log); else if (job.d) job.l[job.st] = (job.st ? shelf.pack3 : shelf.pack)(wood.log); else job.l[job.st] = shelf.pack(wood.stage || !job.st ? wood.log.slice(job.st === 1 ? wood.cutAt : 0, job.st === 0 && wood.cutAt ? wood.cutAt : undefined) : []); job.k = kept; store.set('w_' + course, JSON.stringify(job)); }
 function dropJob() { if (job) store.set('w_' + job.way, ''); job = null; }
 let whole = null; // 彫っている像の全身
-const stopWord = () => { $('stop').textContent = tr(wood instanceof Statue && wood.stage && !wood.scoop && !wood.part ? 's3' : 'stop'); $('stop').style.visibility = wood?.free && !wood.stage ? 'hidden' : ''; };
+const stopWord = () => { $('stop').textContent = tr(wood instanceof Statue && wood.stage && !wood.scoop && !wood.part && !wood.inner ? 's3' : 'stop'); $('stop').style.visibility = wood?.free && !wood.stage ? 'hidden' : ''; };
 // 「彫る」の像を選ぶ。まだ棚にない像から順に出し、ひと通り彫ったら、前と違う像を出す
 const pickSolid = () => { const a = Object.keys(SOLIDS), n = shelf.all().filter(e => SOLIDS[e.k]), left = a.filter(k => !n.some(e => e.k === k)), l = left.length ? left : a.filter(k => k !== n.at(-1)?.k); return SOLIDS[qs.get('kind')] ? qs.get('kind') : qs.has('seed') ? '' : l[Math.random() * l.length | 0]; };
+// 工房の像。造り方ごとに決めた中から、まだその造り方で彫っていない像を先に出す
+const pickCraft = k => { const a = C.crafts[k], n = shelf.all().filter(e => shelf.how(e) === k && a.includes(e.k)).map(e => e.k), left = a.filter(q => !n.includes(q)), l = left.length ? left : a.length > 1 ? a.filter(q => q !== n.at(-1)) : a; return a.includes(qs.get('kind')) ? qs.get('kind') : l[Math.random() * l.length | 0]; };
 let ahead = ''; const readAhead = () => { let j = loadJob('free'); ahead = j ? j.d || '' : ahead || pickSolid(); if (ahead) loadSolid(ahead).catch(() => {}); }; // 次に彫る像の形だけを、先に読む
 let asked = 0;
-function craft(k) {
+function craft(k, h) {
   reset(); course = k; kept = null; job = null; if (k === 'mushin') return begin(new Blank(seed++));
-  job = loadJob(k); if (k === 'yose' && !job) return goPick();
-  const d = k !== 'free' ? '' : job ? job.d : ahead || pickSolid(); ahead = d || '';
-  if (d && !got(d)) { const me = ++asked, m = mode; $('start').disabled = $('next').disabled = true; loadSolid(d).catch(() => {}).then(() => { $('start').disabled = $('next').disabled = false; if (me !== asked || mode !== m) return; if (got(d)) craft(k); else if (!job) craftPlain(k); }); return; }
-  if (d && !job) job = { way: k, d, s: seed++, st: 0, l: [[]], k: null, v: 2 }; if (d) ahead = '';
-  craftPlain(k);
+  job = loadJob(k); if (k === 'yose' && !job && !h) return goPick();
+  const free = k === 'free', d = job ? job.d : free ? ahead || pickSolid() : pickCraft(k); if (free) ahead = d || '';
+  if (d && !got(d)) { const me = ++asked, m = mode; $('start').disabled = $('next').disabled = $('go').disabled = true; loadSolid(d).catch(() => {}).then(() => { $('start').disabled = $('next').disabled = $('go').disabled = false; if (me !== asked || mode !== m) return; if (got(d)) { if (!free) { job ||= { way: k, d, s: seed++, st: 0, l: [[]], k: null, v: 2, ...(h ? { h } : {}) }; return craftPlain(k); } craft(k); } else if (!job) craftPlain(k, h); }); return; }
+  if (d && !job) job = { way: k, d, s: seed++, st: 0, l: [[]], k: null, v: 2, ...(h ? { h } : {}) }; if (free) ahead = '';
+  craftPlain(k, h);
 }
-function craftPlain(k) {
-  if (!job) { if (!qs.has('seed') && !shelf.all().length) while (kindOf(seed) !== 'nyorai') seed++; job = { way: k, s: seed++, st: 0, l: [[]], k: null, v: 2 }; }
+function craftPlain(k, h) {
+  if (!job) { if (!qs.has('seed') && !shelf.all().length) while (kindOf(seed) !== 'nyorai') seed++; job = { way: k, s: seed++, st: 0, l: [[]], k: null, v: 2, ...(h ? { h } : {}) }; }
   resume();
 }
 const jobKind = () => (job.way === 'yose' ? 'nio' : kindOf(job.s)), jobOpt = () => ({ nata: job.way === 'nata', q: job.h, v: job.v || 1 });
 function resume() {
-  if (job.d) { kept = null; whole = solid(job.d, job.s, shelf.steps(job.l.slice(0, job.st + 1))); begin(whole); if (job.st === 2) { view.zoom = near(whole.face); view.camera(); } return; }
+  if (job.d) { kept = job.k; whole = solid(job.d, job.s, shelf.steps(job.l.slice(0, Math.min(3, job.st + 1))), { nata: job.way === 'nata', q: job.h }); if (job.st === 3) { front = whole; return begin(new Hollow(whole).run(shelf.unpack3(job.b || []))); } begin(whole); if (job.st === 2) { view.zoom = near(whole.face); view.camera(); } return; }
   kept = job.k; const l = job.l.map(q => shelf.unpack(q || [])), st = job.st; whole = carved(job.s, jobKind(), st ? l : l.slice(0, 1), jobOpt()); if (st) whole.cutAt = whole.log.length - (l[1] || []).length;
   if (st === 2) { whole = carved(job.s, jobKind(), l.slice(0, 2), jobOpt()); const f = new Face(whole); f.run(l[2]); return begin(f); }
   if (st === 3) { front = whole; const b = new Back(whole); b.run(shelf.unpack(job.b || [])); return begin(b); }
@@ -201,13 +204,13 @@ function knock3() { // 立体の像。見えている所なら、どの向きか
 }
 function chip(p, L, th) { if (view.chips.length > 16) return; view.model(); const a = Math.random() * 6.283, ux = Math.sin(a), uy = Math.cos(a), k = { L: L * (0.6 + Math.random() * 0.7), R: 0.05 + th * 0.8, W: Math.min(0.12, 0.03 + th), th, deep: th, seed: Math.random() * 9 }; k.m = new Float32Array([ux, uy, 0, 0, 0, 0, 1, 0, uy, -ux, 0, 0, p[0], p[1], p[2] + 0.02, 1]); k.base = mul(view.M, k.m); k.pos = [k.base[12], k.base[13], k.base[14] + 0.03]; k.base[12] = k.base[13] = k.base[14] = 0; k.world = true; k.a = 0; k.w = (Math.random() - 0.5) * 7; k.v = [(Math.random() - 0.5) * 1.1, 0.35 + Math.random() * 0.5, 0.75]; view.chips.push(k); }
 // 墨線の外が落ちた。像の形で立つ
-function stand() { P.kind = P.id === null ? '' : 'done'; view.tool = null; snd.play('crack', 0.9, 0.6); buzz(30); wood.hintAt = wood.strokes; keepJob(); wood.cutAt = wood.log.length; job.st = 1; if (job.d) { const h = wood.hintAt; whole = wood = new Solid(wood.mesh, wood.seed, wood); wood.hintAt = h; view.setWood(wood); $('stop').disabled = true; } wood.stand(calm); if (job.h) { for (const q of job.h) wood.help(q); wood.seam(); } keepJob(); stopWord(); hint(); hushed(); repaint(); wake(1.2); }
+function stand() { P.kind = P.id === null ? '' : 'done'; view.tool = null; snd.play('crack', 0.9, 0.6); buzz(30); wood.hintAt = wood.strokes; keepJob(); wood.cutAt = wood.log.length; job.st = 1; if (job.d) { const h = wood.hintAt; whole = wood = new Solid(wood.mesh, wood.seed, wood); wood.scoop = job.way === 'nata'; wood.hintAt = h; view.setWood(wood); $('stop').disabled = true; } wood.stand(calm); if (job.h) { if (wood.solid) wood.helped(job.h); else { for (const q of job.h) wood.help(q); wood.seam(); } } keepJob(); stopWord(); hint(); hushed(); repaint(); wake(1.2); }
 const near = h => ({ k: 0.5 / h.s, y: h.cy + 0.12 * h.s / 0.5 });
 function zoomTo(a, b, done) { if (calm) { view.zoom = b.k === 1 ? null : b; view.camera(); return done(); } view.zoom = a; view.camera(); pan = { t: 0, a, b, done }; wake(); }
 // 「ここまで」を押した時に、次の段階へ
 function nextStage() {
-  if (wood instanceof Back) return finishBack();
-  if (wood.solid) { keepJob(); const w = wood, z = near(w.face); view.yaw = view.pitch = 0; if (w.part) return zoomTo(z, { k: 1, y: 0 }, done); return zoomTo({ k: 1, y: 0 }, z, () => { reset(); w.part = 1; w.spot = null; w.hintAt = w.strokes; job.st = 2; job.l[2] = []; begin(w); view.zoom = z; view.camera(); keepJob(); }); }
+  if (isBack(wood)) return finishBack();
+  if (wood.solid) { keepJob(); if (wood.scoop) return done(); const w = wood, z = near(w.face); view.yaw = view.pitch = 0; if (w.part) return zoomTo(z, { k: 1, y: 0 }, done); return zoomTo({ k: 1, y: 0 }, z, () => { reset(); w.part = 1; w.spot = null; w.hintAt = w.strokes; job.st = 2; job.l[2] = []; begin(w); view.zoom = z; view.camera(); keepJob(); }); }
   if (wood instanceof Face) { const f = wood; keepJob(); reset(); whole.wear(f); whole.strokes += f.strokes; wood = whole; view.setWood(wood); return zoomTo(near(whole.face), { k: 1, y: 0 }, done); }
   keepJob(); if (wood.scoop) return done(); whole = wood; const z = near(wood.face); view.yaw = view.pitch = 0; zoomTo({ k: 1, y: 0 }, z, () => { const f = new Face(whole); job.st = 2; job.l[2] = []; reset(); begin(f); keepJob(); });
 }
@@ -216,7 +219,7 @@ function done() {
   const way = course, m = way === 'free' || way === 'ichi' || way === 'wari' ? '' : way; result = 'found'; showEnd(way === 'ichi' ? 'flip' : way === 'wari' ? 'split' : way === 'yose' ? 'gaze' : 'next', wood.kind, m); setMode('end'); hushed();
   kept = shelf.add(wood, thumb(), m, { b: job.v || 1, l: job.l, q: job.h }); if (way === 'free') setTimeout(() => { if (mode === 'end') readAhead(); }, 600); if (way === 'ichi' || way === 'wari') { job.st = 3; job.b = []; job.k = kept; store.set('w_' + way, JSON.stringify(job)); } else dropJob();
 }
-function toBack(f, t) { front = f; kept = job?.k || kept; turnTo(new Back(f), () => begin(wood), null, t); }
+function toBack(f, t) { front = f; kept = job?.k || kept; turnTo(f.solid ? new Hollow(f) : new Back(f), () => begin(wood), null, t); }
 // 裏をくり抜き終えた。明王などは内側から玉眼を入れ、表へ回して見る
 function finishBack() {
   const n = wood.strokes; if (!wood.good) { result = 'still'; showEnd('more', ''); $('say').textContent = tr('thick'); setMode('end'); hushed(); return; }
@@ -224,8 +227,8 @@ function finishBack() {
   reset(); turnTo(f, () => { result = 'found'; showEnd('next', f.kind, way, n); setMode('end'); hushed(); });
 }
 // 割矧ぎ：木を真横に向け、木目に合わせてくさびを打つ
-function goSplit() { const f = wood, id = kept; reset(); kept = id; wood = f; tilt = tiltOf(f.seed); view.cut = { tilt, gap: 0 }; view.yaw = Math.PI / 2; view.pitch = 0; tries = 0; aim = 0; setMode('split'); hint(); placeWedge(); hushed(); }
-function placeWedge() { view.model(); const f = wood.face, y1 = Math.min(SY / 2, f.cy + f.s * 2.1), [x, y] = view.screen([0, y1, -0.42 - tilt * 0]), h = view.scale * (y1 + SY / 2), e = $('wedge'); e.style.transform = `translate(${x - 30}px, ${y - 62}px) rotate(${aim}rad)`; e.firstElementChild.style.height = `${h * 0.96 + 62}px`; e.firstElementChild.setAttribute('viewBox', `0 0 60 ${h * 0.96 + 62}`); wake(); }
+function goSplit() { const f = wood, id = kept; reset(); kept = id; wood = f; tilt = tiltOf(f.seed) * (f.solid ? 0.6 : 1); view.cut = { tilt, gap: 0, z: f.solid ? splitAt(f, tilt) : undefined }; view.yaw = Math.PI / 2; view.pitch = 0; tries = 0; aim = 0; setMode('split'); hint(); placeWedge(); hushed(); }
+function placeWedge() { view.model(); const f = wood.face, y1 = Math.min(SY / 2, f.cy + f.s * 2.1), [x, y] = view.screen([0, y1, wood.solid ? view.cut.z - tilt * y1 : -0.42]), h = view.scale * (y1 + SY / 2), e = $('wedge'); e.style.transform = `translate(${x - 30}px, ${y - 62}px) rotate(${aim}rad)`; e.firstElementChild.style.height = `${h * 0.96 + 62}px`; e.firstElementChild.setAttribute('viewBox', `0 0 60 ${h * 0.96 + 62}`); wake(); }
 $('strike').onclick = () => {
   if (halve) return; snd.wake();
   if (Math.abs(aim + tilt) * 57.3 <= C.splitAim) { snd.play('crack', 1, 0.62); snd.play('close', 0.9); buzz(45); $('strike').hidden = $('wedge').hidden = true; $('hint').textContent = ''; const f = wood, id = kept; halve = { t: 0, done: () => { kept = id; toBack(f, 0.5); } }; wake(); return; }
@@ -238,15 +241,15 @@ function goPick() {
   given = new Set(); $('parts').replaceChildren(...[0, 1, 2, 3].map(i => { const b = document.createElement('button'); b.className = 'part'; b.setAttribute('aria-pressed', false); b.setAttribute('aria-label', `${tr('helper')} ${i + 1}`); b.onclick = () => { if (given.has(i)) given.delete(i); else if (given.size < C.helperMax) given.add(i); b.setAttribute('aria-pressed', given.has(i)); b.textContent = given.has(i) ? tr('helper') : ''; }; return b; }));
   setMode('pick'); hushed();
 }
-$('go').onclick = () => { snd.wake(); job = { way: 'yose', s: seed++, st: 0, l: [[]], k: null, h: [...given], v: 2 }; resume(); };
+$('go').onclick = () => { snd.wake(); craft('yose', [...given]); };
 // 玉眼：暗い目の穴に、内側から水晶をはめ、表へ回す
 let gem = null; const close = f => { const z = near(f.face); return { k: z.k * 0.86, y: z.y }; };
-function openEyes(o) { const w = wood; reset(); wood = w; gem = o; view.yaw = view.pitch = 0; view.eye = { p: eyes(w), on: 0, back: true }; setMode('eyes'); hushed(); zoomTo({ k: 1, y: 0 }, close(w), () => { hint(); wake(); }); }
-$('gaze').onclick = () => { snd.wake(); const f = wood, id = kept, b = new Back(f), e = { p: eyes(b), on: 0, back: true }; b.L.fill(0); b.all(); reset(); turnTo(b, () => openEyes({ front: f, id, n: 0, way: 'yose' }), e); }; // 寄木の像は、材を組む前に中をくり抜いてある
+function openEyes(o) { const w = wood; reset(); wood = w; gem = o; view.yaw = view.pitch = 0; view.eye = { p: eyesOf(w), on: 0, back: true }; setMode('eyes'); hushed(); zoomTo({ k: 1, y: 0 }, close(w), () => { hint(); wake(); }); }
+$('gaze').onclick = () => { snd.wake(); const f = wood, id = kept, b = f.solid ? new Hollow(f) : new Back(f), e = { p: eyesOf(b), on: 0, back: true }; b.L.fill(0); b.all(); reset(); turnTo(b, () => openEyes({ front: f, id, n: 0, way: 'yose' }), e); }; // 寄木の像は、材を組む前に中をくり抜いてある
 function setEye(q) {
   const e = view.eye, k = e.p.findIndex(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < wood.face.s * 0.36); if (k < 0 || e.on & 1 << k) return; e.on |= 1 << k; snd.play('bite', 0.7, 1.5); buzz(8); wake(); if (e.on !== 3) return;
   const { front: f, id, n, way } = gem, me = gem; setTimeout(() => { if (mode !== 'eyes' || gem !== me) return; $('hint').textContent = ''; if (id) shelf.mark(id, { g: 1 });
-    const w = wood, z = close(w); reset(); wood = w; view.eye = e; view.zoom = z; turnTo(f, () => setTimeout(() => { if (wood !== f || mode === 'title') return; zoomTo(z, { k: 1, y: 0 }, () => { result = 'found'; showEnd('next', f.kind, way, n); $('about').textContent = tr('t_eyes'); setMode('end'); hushed(); if (id) shelf.mark(id, { i: thumb() }); }); }, calm ? 0 : 1800), { p: eyes(f), on: 3 }); view.zoom = z; view.camera(); }, 1100); // しばらく、ただ目が合う
+    const w = wood, z = close(w); reset(); wood = w; view.eye = e; view.zoom = z; turnTo(f, () => setTimeout(() => { if (wood !== f || mode === 'title') return; zoomTo(z, { k: 1, y: 0 }, () => { result = 'found'; showEnd('next', f.kind, way, n); $('about').textContent = tr('t_eyes'); setMode('end'); hushed(); if (id) shelf.mark(id, { i: thumb() }); }); }, calm ? 0 : 1800), { p: eyesOf(f), on: 3 }); view.zoom = z; view.camera(); }, 1100); // しばらく、ただ目が合う
 }
 $('split').onclick = () => { snd.wake(); goSplit(); };
 $('toCraft').onclick = () => { snd.wake(); goCraft(); };
@@ -284,7 +287,7 @@ cv.addEventListener('pointerdown', e => {
   else if (wood.free && mode === 'play') { const i = p && !wood.solid && wood.on(p[0], p[1]) && wood.idx(p[0], p[1]); if (p && wood.on(p[0], p[1]) && (!wood.stage || wood.solid || wood.M[i] >= 0.5)) { P.kind = 'tap'; P.first = true; P.target = null; knock(); } else P.kind = 'turn'; }
   else if (p && wood.on(p[0], p[1]) && wood.strokes < wood.limit) { P.kind = 'hold'; P.target = p; } else if (mode === 'split') { P.kind = 'aim'; P.aim = aim; } else { const q = mode === 'look' && view.pick(x, y); P.kind = q && wood.on(q[0], q[1]) ? 'light' : 'turn'; } wake();
 });
-const around = () => wood?.free && (mode !== 'play' || wood instanceof Statue); // 全身の像は、後ろまで回せる
+const around = () => wood?.free && !wood.inner && (mode !== 'play' || wood instanceof Statue); // 全身の像は、後ろまで回せる
 cv.addEventListener('pointermove', e => {
   if (e.pointerId !== P.id) return; P.x = e.clientX; P.y = e.clientY; const dx = P.x - P.sx, dy = P.y - P.sy;
   if (P.kind === 'aim') { aim = clamp(P.aim + dx * 0.0022, -0.4, 0.4); placeWedge(); }
@@ -312,7 +315,7 @@ $('top').onclick = goTitle; document.querySelectorAll('.leave').forEach(b => { b
 // ---------------- 棚 ----------------
 function goShelf() { reset(); $('empty').hidden = shelf.draw($('statues'), look) > 0; setMode('shelf'); hushed(); }
 function look(id) { // 棚の像を手に取る。木をなぞると明かりが動き、外をなぞると回る
-  const e = shelf.get(id); if (!e || e.old) return; snd.wake(); if (SOLIDS[e.k] && !got(e.k)) { loadSolid(e.k).then(() => { if (mode === 'shelf') look(id); }).catch(() => {}); return; } reset(); looking = e; wood = shelf.rebuild(e); view.setWood(wood); if (e.g) view.eye = { p: eyes(wood), on: 3 }; photo = null; result = 'found'; view.yaw = 0.16; view.pitch = 0;
+  const e = shelf.get(id); if (!e || e.old) return; snd.wake(); if (SOLIDS[e.k] && !got(e.k)) { loadSolid(e.k).then(() => { if (mode === 'shelf') look(id); }).catch(() => {}); return; } reset(); looking = e; wood = shelf.rebuild(e); view.setWood(wood); if (e.g) view.eye = { p: eyesOf(wood), on: 3 }; photo = null; result = 'found'; view.yaw = 0.16; view.pitch = 0;
   about(e.k, shelf.how(e)); $('about').textContent = tr('light'); $('count').textContent = e.b ? '' : tr('n', { n: e.n }); buttons(['toShelf2', 'down']); $('down').textContent = tr('down'); $('down').dataset.sure = ''; stage.classList.remove('light'); setMode('look'); hushed();
 }
 $('toShelf').onclick = $('toShelf2').onclick = goShelf;

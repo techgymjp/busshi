@@ -2,6 +2,7 @@
 // 木の前面は「高さの表」を 1 枚の画像として渡し、削れた行だけを送り直す。
 import { NX, NY, SX, SY, BACK } from './wood.js';
 import { C } from './config.js';
+import { headOf } from './solid.js';
 
 const SPLIT = -0.42; // 割矧ぎで割る面の奥行き
 // 光と色の決まり。木・のみ・部屋で同じものを使う
@@ -63,21 +64,29 @@ void main(){ bool saw=uCut.w>.5; bool free=uFree.x>.5; if(free&&uSide<3.5&&textu
  o=vec4(tone(col)+(hs(gl_FragCoord.xy+7.)-.5)/255.,1.); }`;
 // 立体の像。点ごとの形と向きを受け取り、影は光の側から見た奥行きの絵で落とす
 const VS_SOLID = `#version 300 es
-precision highp float; layout(location=0) in vec3 a; layout(location=1) in vec4 b; layout(location=2) in float c; uniform mat4 uM,uV,uS; out vec3 p,n,q; out float rev,ao;
-void main(){ p=a; n=b.xyz; rev=b.w; ao=c; vec4 w=uM*vec4(a,1.); q=(uS*vec4(a+b.xyz*.004,1.)).xyz*.5+.5; gl_Position=uV*w; }`;
+precision highp float; layout(location=0) in vec3 a; layout(location=1) in vec4 b; layout(location=2) in float c; uniform mat4 uM,uV,uS; out vec3 p0,n,q; out float rev,ao;
+void main(){ p0=a; n=b.xyz; rev=b.w; ao=c; vec4 w=uM*vec4(a,1.); q=(uS*vec4(a+b.xyz*.004,1.)).xyz*.5+.5; gl_Position=uV*w; }`;
 const FS_SOLID = `#version 300 es
-precision highp float; precision highp sampler2D; precision highp sampler2DShadow; in vec3 p,n,q; in float rev,ao; out vec4 o;
-uniform sampler2D uG; uniform sampler2DShadow uD; uniform vec4 uP,uRip; uniform vec3 uL,uE,uTa,uTb; uniform float uSun,uTw,uPx,uRz; uniform int uQ;${COMMON}
+precision highp float; precision highp sampler2D; precision highp sampler2DShadow; in vec3 p0,n,q; in float rev,ao; out vec4 o;
+uniform sampler2D uG; uniform sampler2DShadow uD; uniform vec4 uP,uRip; uniform vec3 uL,uE,uTa,uTb; uniform float uSun,uTw,uPx,uRz,uSm,uNt; uniform int uQ; uniform vec4 uCut,uEye,uGls; uniform mat3 uEm; uniform vec3 uEc;${COMMON}
 float vis(vec3 c){ if(max(abs(c.x-.5),abs(c.y-.5))>.499) return 1.; int R=uQ>1?3:uQ>0?2:1; float s=0.,k=0.; for(int j=-R;j<=R;j++) for(int i=-R;i<=R;i++){ float w=1.; s+=w*texture(uD,vec3(c.xy+vec2(i,j)*uPx*(uQ>1?.9:1.1),c.z)); k+=w; } return s/k; }
-void main(){ float r=clamp(rev,0.,1.); vec3 m=normalize(n); vec2 dq=p.xy; float g=p.x+.03*sin(p.y*2.1+uP.x)+.01*sin(p.y*5.3+uP.y)+p.z*.62+uP.z*.3; vec2 gu=vec2(g,p.y*.36+uP.w);
+void main(){ float r=clamp(rev,0.,1.), ac=ao; vec3 m=normalize(n), p=p0; bool cut=false;
+ if(uCut.w>.5){ if(uCut.y!=0.&&(p.z-uCut.z+uCut.x*p.y)*uCut.y<0.) discard; if(!gl_FrontFacing){ if(uCut.y==0.) discard; cut=true; vec3 e=p-uE; float k=(uCut.z-uE.z-uCut.x*uE.y)/(e.z+uCut.x*e.y); p=uE+e*k; m=normalize(vec3(0.,uCut.x,1.))*-uCut.y; r=0.; ac=1.; } } // 割れ目の奥に見える裏の面を、割れた面として塗る
+ float g=p.x+.03*sin(p.y*2.1+uP.x)+.01*sin(p.y*5.3+uP.y)+p.z*.62+uP.z*.3; vec2 gu=vec2(g,p.y*.36+uP.w);
  float cap=smoothstep(.72,.95,abs(m.y)); if(cap>.5){ float R=length(vec2(p.x-.35,p.z+1.9)); gu=vec2(R*1.15,atan(p.x-.35,p.z+1.9)*.4+p.y*.1); }
  vec4 t=texture(uG,gu), t2=texture(uG,gu*vec2(3.1,2.3)+.37), td=texture(uG,gu+vec2(.0032,0.)); float late=t.r, fib=t.g*.55+t2.g*.45, pore=t.b;
  vec3 pale=vec3(.74,.45,.25), dark=vec3(.44,.225,.095), c=mix(pale,dark,min(1.,late*mix(1.05,.50,r))); c*=.80+.40*fib; c*=1.-.35*pore*(1.-r*.6); c*=.90+.2*t.a; c=mix(c,vec3(.72,.42,.225)*(1.-.20*late)*(.88+.24*fib),r*.6);
- float bump=((td.r-t.r)*.9+(td.g-t.g)*1.1+(td.b-t.b)*.5)*mix(.55,.12,r); m=normalize(m+vec3(bump,bump*-.06,bump*.6));
- float nl=dot(m,uL), sh=vis(q-vec3(0.,0.,.0011+.0016*(1.-clamp(nl,0.,1.)))), a=mix(mix(1.,ao,.55),ao*ao*.35+ao*.65,r); a=max(a,.34);
+ if(cut) c=mix(pale,dark*.62,smoothstep(.25,.75,late))*(.72+.4*fib); if(uSm>0.&&length((p.xy-uEye.xy)/vec2(uSm))>1.) c*=1.-.62*(1.-smoothstep(.0018,.0042,min(abs(p.x),abs(p.y)))); // 材の合わせ目
+ float glass=0.; vec3 gem=vec3(0.); if(uGls.x>0.) for(int i=0;i<2;i++){ vec2 e=i<1?uEye.xy:uEye.zw, d=(p.xy-e)/uGls.y; d=mat2(cos(uGls.w),-sin(uGls.w),sin(uGls.w),cos(uGls.w))*d; float on=i<1?mod(uGls.x,2.):step(1.5,mod(uGls.x,4.));
+  if(uGls.z>.5&&uGls.z<1.5){ float l=length(d*vec2(1.,1.9))/.17, hole=smoothstep(1.,.86,l); c*=1.-.35*smoothstep(1.22,1.,l); c=mix(c,vec3(.006,.004,.003),hole); if(on>.5){ float pp=smoothstep(.0,.02,.20-max(abs(d.x),abs(d.y)*1.35)); c=mix(c,vec3(.86,.83,.76)*(.86+.2*t2.a),pp); } }
+  else if(on>.5){ vec3 l=uEm*(p-uEc); if(l.z<.4||(i<1?-l.x:l.x)<0.) continue; d=l.xy-vec2(i<1?-.41:.41,.03); float x=(i<1?-d.x:d.x)/.31, y=l.y, u=.135-.10*x*x+.06*x, b=-.075+.08*x*x+.05*x; if(uGls.z>2.5){ x=((i<1?-d.x:d.x)-.01)/.30; b=-.075+.075*x*x+.03*x; u=b+.115*(1.-x*x); } float k=smoothstep(.0,.010,min(u-.012-y,y-b-.008))*smoothstep(1.,.9,abs(x))*smoothstep(.3,.8,r); if(k>0.){ vec3 vw=normalize(uEm*(uE-p)); vec2 h=d-vec2(0.,(u+b)*.5-.03+.006)-vw.xy/max(vw.z,.3)*.02; float ir=length(h), sz=uGls.z>2.5?.054:.066; vec3 w=vec3(.80,.76,.66)*(1.-.3*smoothstep(.08,.26,abs(d.x))); w=mix(w,vec3(.17,.075,.03)*(1.+1.2*smoothstep(.3,.85,ir/sz)),smoothstep(sz,sz*.9,ir)); w=mix(w,vec3(.008),smoothstep(sz*.52,sz*.44,ir)); gem=w*mix(.4,1.,smoothstep(0.,.05,u-y)); glass=k; m=normalize(mix(m,normalize(vec3(d.x*2.4,(y-.02)*3.4,1.)*uEm),k)); } } }
+ float bump=(1.-glass)*((td.r-t.r)*.9+(td.g-t.g)*1.1+(td.b-t.b)*.5)*mix(.55,.12,r); m=normalize(m+vec3(bump,bump*-.06,bump*.6));
+ if(uNt>.5){ float w=smoothstep(.30,.62,r)*(1.-.62*smoothstep(1.25,.95,length((p.xy-uEye.xy)/vec2(uGls.y)))), an=atan(p.x,p.z+.36), v0=p.y*21.+.28*sin(an*5.+p.y*3.)+.14*sin(an*13.+p.z*9.), row=floor(v0), u0=an*3.4+hs(vec2(row,3.))*7.+.25*sin(p.y*31.), cu=floor(u0); v0+=(hs(vec2(cu,row))-.5)*.35; vec2 f=vec2(fract(u0),fract(v0))-.5; float eg=smoothstep(.34,.5,abs(f.y)); vec3 tg=normalize(vec3(p.z+.36,0.,-p.x)+1e-4); m=normalize(m+w*(vec3(0.,f.y*1.15,0.)+tg*f.x*.55)); c*=1.+w*(.10*eg-.10*(1.-4.*f.y*f.y)); } // 丸のみの跡
+ float nl=dot(m,uL), sh=vis(q-vec3(0.,0.,.0011+.0016*(1.-clamp(nl,0.,1.)))), a=mix(mix(1.,ac,.55),ac*ac*.35+ac*.65,r); a=max(a,.34); if(cut) sh=1.;
  if(uTw>0.){ vec3 k=p-uTa, e=uTb; k-=uL*dot(k,uL); e-=uL*dot(e,uL); float h=clamp(dot(k,e)/max(1e-4,dot(e,e)),0.,1.); sh*=1.-.80*uTw*(1.-smoothstep(.02+.05*h,.10+.16*h,length(k-e*h)))*smoothstep(0.,.12,h)*smoothstep(.5,.2,distance(p,uTa)); }
  vec3 v=normalize(uE-p), hf=normalize(uL+v); float wrap=max(0.,(nl+.12)/1.12), nh=max(dot(m,hf),0.), nv=max(dot(m,v),0.); vec3 sun=vec3(3.1,2.62,1.95)*uSun*sh;
  vec3 col=c*(sun*wrap+amb(m)*a); col+=c*vec3(.55,.22,.07)*sun*(wrap-max(nl,0.))*.6; float gl=mix(.05,.12,r)*(.5+.5*late)*(1.-pore); col+=sun*pow(nh,34.)*gl+amb(reflect(-v,m))*a*pow(1.-nv,4.)*.10; col*=mix(vec3(1.),vec3(.78,.62,.50),(1.-a)*.7);
+ if(glass>0.){ vec3 f=reflect(-v,m); float sp=pow(nh,220.)*2.6+smoothstep(.80,.93,dot(f,normalize(vec3(-.55,.42,.72))))*.22; col=mix(col,gem*(vec3(1.9,1.65,1.3)*uSun*(.35+.65*wrap)+amb(m)*.8)+vec3(1.,.95,.85)*sp,glass); }
  if(uRip.w>0.){ float d=distance(p,vec3(uRip.xy,uRz)), R=(1.-uRip.w)*.95; float e=exp(-pow((d-R*.62)/(.10+R*.34),2.)); float w=.5+.5*cos(6.2832*(d-R)/uRip.z); col=mix(col,vec3(1.9,1.6,1.1),e*smoothstep(.5,.92,w)*uRip.w*.75); }
  o=vec4(tone(col)+(hs(gl_FragCoord.xy+7.)-.5)/255.,1.); }`;
 const VS_DARK = `#version 300 es
@@ -277,7 +286,10 @@ export class View {
     if (key !== this.dkey) { this.dkey = key; gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null); gl.useProgram(this.pk.p); gl.uniformMatrix4fv(this.pk.u.uS, false, S); gl.bindFramebuffer(gl.FRAMEBUFFER, this.dfb); gl.viewport(0, 0, this.dn, this.dn); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0); gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.cv.width, this.cv.height); }
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.dep); gl.activeTexture(gl.TEXTURE0); const { p, u } = this.ps; gl.useProgram(p); gl.uniformMatrix4fv(u.uM, false, M); gl.uniformMatrix4fv(u.uV, false, this.V); gl.uniformMatrix4fv(u.uS, false, S); gl.uniform1i(u.uG, 1); gl.uniform1i(u.uD, 3); gl.uniform1f(u.uPx, 1 / this.dn); gl.uniform4fv(u.uP, w.phase); gl.uniform4fv(u.uRip, this.rip); gl.uniform1f(u.uRz, this.ripz || 0);
     gl.uniform3fv(u.uL, ll); gl.uniform3fv(u.uE, this.toLocal(0, 0, this.D)); gl.uniform1f(u.uSun, this.sun); gl.uniform1i(u.uQ, this.sharp ? 2 : this.q); { const t = this.tool; gl.uniform1f(u.uTw, t ? 1 : 0); if (t) { gl.uniform3f(u.uTa, t[12], t[13], t[14]); gl.uniform3f(u.uTb, t[4] * 1.45, t[5] * 1.45, t[6] * 1.45); } }
-    gl.enable(gl.CULL_FACE); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0); gl.disable(gl.CULL_FACE);
+    const e = this.eye, cu = this.cut, h = w.mesh.face; gl.uniform1f(u.uNt, w.scoop ? 1 : 0); gl.uniform1f(u.uSm, w.joined && !e ? h.s * 1.15 : 0); if (e) { gl.uniform4f(u.uEye, ...e.p[0], ...e.p[1]); gl.uniform4f(u.uGls, e.on + 4, h.s, e.back ? 1 : w.kind === 'muchaku' ? 3 : 2, h.rot); if (!e.back) { const q = headOf(h); gl.uniformMatrix3fv(u.uEm, false, q.m); gl.uniform3fv(u.uEc, q.c); } } else { gl.uniform4f(u.uEye, h.cx, h.cy, 0, 0); gl.uniform4f(u.uGls, 0, h.s, 0, 0); }
+    if (!cu) gl.enable(gl.CULL_FACE); for (const s of cu && cu.gap > 0 ? [1, -1] : [0]) { // 割矧ぎの時は、割れ目の前と後ろを、別々に動かして描く
+      if (s) { const T = new Float32Array(M), d = cu.gap * (s > 0 ? 0.35 : -0.65); for (let i = 0; i < 3; i++) T[12 + i] += M[8 + i] * d; gl.uniformMatrix4fv(u.uM, false, T); const R = this.M; this.M = T; gl.uniform3fv(u.uE, this.toLocal(0, 0, this.D)); this.M = R; }
+      gl.uniform4f(u.uCut, cu ? cu.tilt : 0, s, cu ? cu.z ?? SPLIT : 0, cu ? 1 : 0); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0); } gl.disable(gl.CULL_FACE);
   }
   upload() {
     const w = this.wood, d = w?.dirty; if (!d) return; w.dirty = null; let [a, b] = d; const P = this.px, near = w.free && w.stage ? w.near : null; if (near) { a = Math.max(0, a - 9); b = Math.min(NY - 1, b + 9); }

@@ -52,6 +52,7 @@ export const C = {
   backSize: 0.12,       // 裏から中をくり抜く：一打の大きさと深さ
   backDeep: 0.055,
   wallThick: 0.15,      // くり抜いた後に残す、壁の厚み
+  wallSolid: 0.07,      // 立体の像の、くり抜いた後の壁の厚み
   hollowDone: 0.7,      // 中が、これだけ抜けていればよい
   hewMax: 0.042,        // シルエットを彫る時、墨線の内側を叩いてへこむ限度
   overFree: 3,          // もう木がない所を、続けて叩いても許される回数。これを超えると、ゆがみ始める
@@ -64,6 +65,7 @@ export const C = {
   old: { overSink: 0.30, overMax: 0.042, overWarp: 0.42, warpMax: 0.045 }, // 前の版で彫った像を、同じ形で見せるための値
   toneThin: 0.10,       // 残りの木がこの厚みより薄くなると、音が高くなり始める
   nataSize: 0.075,      // 鉈彫り：丸のみの跡の大きさ
+  nataSolid: 0.105,     // 立体の像の、丸のみの跡の大きさ
 
   // 割矧ぎ造り（木目に沿って割る）
   splitAim: 1.6,        // くさびの向きと木目のずれが、この角度（度）までなら割れる
@@ -71,6 +73,7 @@ export const C = {
 
   helperMax: 2,         // 寄木造りで、弟子に渡せる材の数
 
+  crafts: { ichi: ['shaka', 'jizo2', 'juichimen'], nata: ['juichimen', 'kannon'], wari: ['fudo', 'dainichi2', 'amida'], yose: ['nio2'] }, // 工房の造り方ごとに彫る像
   titleStatue: 'senju', // 題名の画面に置く像。彫り上がった姿で置く
 
   // BGM

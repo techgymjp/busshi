@@ -110,4 +110,10 @@ export default {
   hs3: "Yüzü oy. Fazla vurursan biraz eğrilir.",
   s3: "Yüze geç",
   hBody: "Mürekkep çizgisinin dışına vurup heykelin biçimini çıkar, sonra gövdeyi, elleri ve giysiyi, en son yüzü oy. Yüzeye yaklaştıkça ses incelir. Sesin ince olduğu yere vurmayı sürdürürsen ağaç biraz çöker ya da eğrilir ve öyle kalır. Bırakıp sonra devam edebilirsin.",
+  rest: "Kısa bir mola",
+  resume: "Devam et",
+  redo: "Reklam izle ve yüzü yeniden oy",
+  redone: "Yeniden oyuldu: {n}",
+  privacy: "Gizlilik politikası",
+  adset: "Reklam ayarları",
 };

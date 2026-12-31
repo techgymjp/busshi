@@ -110,4 +110,10 @@ export default {
   hs3: "Carve the face. Too many taps will warp it a little.",
   s3: "To the face",
   hBody: "Tap outside the ink line to make the shape of the statue, then tap out the body, hands and robes, and finally the face. The sound gets higher as you near the surface. Keep tapping where it sounds high and the wood dents or warps a little, and stays that way. You can stop and continue later.",
+  rest: "Take a break",
+  resume: "Continue",
+  redo: "Watch an ad to recarve the face",
+  redone: "Recarved: {n}",
+  privacy: "Privacy policy",
+  adset: "Ad settings",
 };

@@ -74,6 +74,9 @@ export const C = {
   helperMax: 2,         // 寄木造りで、弟子に渡せる材の数
 
   crafts: { ichi: ['shaka', 'jizo2', 'juichimen'], nata: ['juichimen', 'kannon'], wari: ['fudo', 'dainichi2', 'amida'], yose: ['nio2'] }, // 工房の造り方ごとに彫る像
+  redoMax: 5,           // アプリ：1 体につき、顔を彫り直せる回数
+  redoOdd: 0.05,        // 顔のゆがみがこの割合を超えるか、彫れた割合が下の値より少ない時だけ、彫り直しを案内する
+  redoLeft: 0.85,
   titleStatue: 'senju', // 題名の画面に置く像。彫り上がった姿で置く
 
   // BGM

@@ -1,0 +1,8 @@
+{
+  "appId": "jp.techgym.busshi",
+  "appName": "仏師",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#2c1a0f"
+  }
+}

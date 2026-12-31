@@ -101,3 +101,14 @@ button.link { border: 0; background: none; text-decoration: underline; text-deco
 @media (hover: none), (pointer: coarse) { .pc { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 #stage .bar h2 { min-width: 0; overflow-wrap: anywhere; font-size: clamp(20px, 6.4vw, 28px); } .bar .btn { flex: none; max-width: 55%; }
+
+/* アプリの時だけ使う所（js/app.js）。--ad: 下のバナー広告の高さ */
+#stage { --ad: 0px; } #stage.ad { --ad: var(--bar, 58px); }
+.foot { bottom: calc(env(safe-area-inset-bottom) + 20px + var(--ad)); } #count { bottom: calc(env(safe-area-inset-bottom) + 158px + var(--ad)); } #links { bottom: 0; }
+#fine { align-items: center; gap: 4px 14px; font-size: 12px; text-shadow: 0 1px 4px #000; } #fine a, #fine button { padding: 6px 0; border: 0; background: none; color: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+#pause { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 19px); inset-inline-start: 14px; } #stage:not([data-mode=play]):not([data-mode=eyes]):not([data-mode=split]) #pause { display: none; }
+#rest { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 14px; padding: 20px 20px calc(20px + var(--ad)); background: rgba(24,13,6,.88); } #rest h2 { margin: 0 0 12px; } #rest .btn { min-width: min(260px, 74vw); }
+#guide { padding-bottom: calc(24px + var(--ad)); background: #f6e6c9; } #guide .bar h2 { font-size: 0; } #guide .bar .btn { margin: 0; } #guide main { padding-top: 0; } #guide h1 { margin-top: 0; } #stage #guide main h2 { margin: 44px 0 10px; font-size: 26px; }
+[data-mode=guide] header { display: none; }
+#veil { position: absolute; inset: 0; background: rgba(24,13,6,.55); }
+#redo { max-width: 100%; animation: come 1.2s ease both; }

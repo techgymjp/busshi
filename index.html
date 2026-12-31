@@ -45,10 +45,12 @@
       <button id="start" class="btn" data-t="start" hidden>彫る</button>
       <div class="row"><button id="daily" class="btn sub" data-t="daily"></button><button id="toCraft" class="btn sub" data-t="craft"></button></div>
       <div class="row"><a id="how" class="link" href="howto.html" data-t="how">遊び方</a><button id="toShelf" class="link" data-t="shelf" hidden>棚</button></div>
+      <div id="fine" class="row" hidden><span id="ver"></span><a id="privacy" target="_blank" rel="noopener" data-t="privacy"></a><button id="adset" data-t="adset" hidden></button></div>
     </div>
   </section>
 
   <p id="hint" aria-live="polite"></p>
+  <button id="pause" class="ico" data-a="rest" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13.500 5h4v14h-4z" fill="currentColor"/></svg></button>
   <button id="stop" class="btn sub" data-t="stop">ここまで</button>
 
   <section id="end" hidden>
@@ -56,6 +58,7 @@
     <p id="about"></p>
     <p id="count"></p>
     <div class="foot">
+      <button id="redo" class="btn sub" data-t="redo" hidden></button>
       <button id="more" class="btn" data-t="more"></button>
       <button id="flip" class="btn" data-t="flip" hidden></button>
       <button id="split" class="btn" data-t="split" hidden></button>
@@ -87,6 +90,15 @@
     <p id="empty" data-t="empty"></p>
     <div id="statues"></div>
   </section>
+
+  <section id="guide" class="page doc" hidden></section>
+
+  <section id="rest" hidden>
+    <h2 data-t="rest"></h2>
+    <button id="resume" class="btn" data-t="resume"></button>
+    <button id="quit" class="btn sub" data-t="top"></button>
+  </section>
+  <div id="veil" hidden></div>
 </main>
 <script type="module" src="js/main.js"></script>
 </body>

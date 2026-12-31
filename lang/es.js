@@ -110,4 +110,10 @@ export default {
   hs3: "Talla el rostro. Si golpeas de más, se deforma un poco.",
   s3: "Al rostro",
   hBody: "Golpea fuera de la línea de tinta para formar la figura; luego saca a golpes el cuerpo, las manos y las ropas, y al final el rostro. El sonido se hace más agudo al acercarte a la superficie. Si sigues golpeando donde suena agudo, la madera se hunde o se deforma un poco, y así se queda. Puedes parar y seguir después.",
+  rest: "Una pausa",
+  resume: "Continuar",
+  redo: "Ver un anuncio y volver a tallar el rostro",
+  redone: "Rostro tallado de nuevo: {n}",
+  privacy: "Política de privacidad",
+  adset: "Ajustes de anuncios",
 };

@@ -110,4 +110,10 @@ export default {
   hs3: "Khắc khuôn mặt. Gõ quá nhiều sẽ hơi méo.",
   s3: "Đến khuôn mặt",
   hBody: "Gõ bên ngoài nét mực để tạo hình tượng, rồi gõ cho thân, tay và áo hiện ra, cuối cùng là khuôn mặt. Càng gần bề mặt, tiếng càng cao. Nếu cứ gõ chỗ tiếng cao, gỗ sẽ hơi lõm hoặc méo và giữ nguyên như vậy. Bạn có thể dừng và làm tiếp sau.",
+  rest: "Nghỉ một chút",
+  resume: "Tiếp tục",
+  redo: "Xem quảng cáo để tạc lại khuôn mặt",
+  redone: "Số lần tạc lại: {n}",
+  privacy: "Chính sách quyền riêng tư",
+  adset: "Cài đặt quảng cáo",
 };

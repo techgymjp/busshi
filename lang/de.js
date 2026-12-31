@@ -110,4 +110,10 @@ export default {
   hs3: "Schnitze das Gesicht. Zu viele Schläge verziehen es ein wenig.",
   s3: "Zum Gesicht",
   hBody: "Klopfe außerhalb der Tuschelinie die Form der Figur heraus, dann Körper, Hände und Gewand, zuletzt das Gesicht. Je näher die Oberfläche, desto höher der Ton. Klopfst du weiter, wo es hoch klingt, wird das Holz dort etwas eingedrückt oder verzogen, und das bleibt so. Du kannst aufhören und später weitermachen.",
+  rest: "Kurze Pause",
+  resume: "Weiter",
+  redo: "Werbung ansehen und das Gesicht neu schnitzen",
+  redone: "Neu geschnitzt: {n}",
+  privacy: "Datenschutzerklärung",
+  adset: "Werbeeinstellungen",
 };

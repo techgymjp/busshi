@@ -4,7 +4,7 @@
 
 **遊ぶ： https://techgymjp.github.io/busshi/**
 
-- 静的サイトです。ビルドは不要で、`main` の内容がそのまま GitHub Pages で公開されます
+- Web 版は静的サイトです。ビルドは不要で、`main` の内容がそのまま GitHub Pages で公開されます
 - 手元で動かす： `python3 -m http.server` を実行し、http://localhost:8000/ を開く
 - 難しさと決まりごとの確認： `node test/wood.test.mjs`（自動で彫らせて、成功の割合を測る）
 
@@ -15,6 +15,8 @@
 | `js/body.js` | 全身の像の形（頭・体・手・衣・台座）。種類ごとの姿の決まりごとを数式にしたもの |
 | `js/statue.js` | 全身の像を、叩いて彫る計算。シルエット、体、顔、裏のくり抜き、叩きすぎた時のへこみとゆがみ |
 | `js/gl.js` | 木・のみ・木くずの描画（WebGL2。3D ライブラリは使わない） |
+| `js/app.js` | アプリの時だけ動く所（ポーズ、戻るボタン、広告をはさむ場面、共有）。Web 版では何もしない |
+| `js/ads.js` | AdMob の広告。アプリの時だけ読み込む |
 | `js/room.js` | 工房の背景と、床に積もる木くず。光の計算（`js/gl.js`）は一度だけ行い、その絵を置いておく |
 | `js/shelf.js` | 棚。彫った手順をこの端末の中だけに残し、彫り直して同じ像に戻す |
 | `js/audio.js` | 音。開始前にすべて波形へ書き出し、遊んでいる間は再生だけを行う |
@@ -76,3 +78,32 @@
 - **公開した後に `.bin` を変えると、棚に置かれた像の形も変わります。** 直す時は、別の名前で書き出してください。
 
 検査：`node test/solid.test.mjs`（立体の像。`node test/solid.test.mjs shaka amida` のように、像を選んで分けて走らせられる）、`node test/statue.test.mjs`、`node test/wood.test.mjs`、`node test/shelf.test.mjs`
+
+## Android アプリ
+
+[Capacitor](https://capacitorjs.com/) でゲームのファイルをアプリに同梱しています（オフラインで遊べます）。構成は techgymjp/jet-fighter の `docs/ANDROID_PORTING.md` と同じです。
+
+![リリース画面の QR コード](docs/apk-qr.png)
+
+- リリース画面（動作確認用の APK。テスト広告）： https://github.com/techgymjp/busshi/releases/tag/android-latest
+- APK 直接： https://github.com/techgymjp/busshi/releases/latest/download/busshi.apk
+- パッケージ名： `jp.techgym.busshi`
+- 縦画面に固定、全画面、遊んでいる間は画面を消さない
+- 戻るボタン： 彫っている間はポーズ、ポーズ中は再開、遊び方・工房・棚では前の画面、題名と結果の画面では終了
+- ほかのアプリに移ると、自動でポーズして音を止める
+- 広告（`js/ads.js`、はさむ場面は `js/app.js` と `js/main.js` の `via`）
+  - バナー： 題名・遊び方・ポーズ・結果の画面の下。彫っている間は出さない
+  - 全画面： 彫り始める時、題名へ戻る時（遊び方・ポーズ・結果から）、ポーズからの再開、結果からの「次の木」「つづけて彫る」で毎回。1 体の途中の作業（裏へ回す、木を割る、玉眼を入れる）では出さない
+  - リワード： できた像の顔がゆがんだか、彫り残しが多い時だけ、3 秒後に「広告を見て、顔を彫り直す」を出し、9 秒で消す。最後まで見ると、同じ木・同じ体のまま、顔だけを彫る前からやり直せる。1 体につき 5 回まで（`redoMax`）。回数は結果・棚・シェア文に出る。「今日の十刀」にはない（だれでも同じ木を 1 日 1 回、という決まりを守るため）
+  - 欧州など同意が必要な地域では、題名に「広告の設定」が出る
+
+ビルドは GitHub Actions（`.github/workflows/android.yml`）で行います。`npm run build:app` で `www/` にまとめる時に、`@web-only` と書いた行（検査用の `window.__b`）と OGP を取り除きます。GitHub Secrets に署名鍵（`ANDROID_KEYSTORE_BASE64` `ANDROID_KEYSTORE_PASSWORD` `ANDROID_KEY_ALIAS` `ANDROID_KEY_PASSWORD`）があれば、本番広告の AAB も Artifact に上げます。
+
+- AdMob のアプリ ID： `android/app/src/main/res/values/strings.xml` の `admob_app_id`（**いまは Google のテスト用。公開前に差し替える**）
+- 本番の広告ユニット ID： `js/ads.js` の `UNITS.production`（空の種類は、本番のビルドでは出さない）
+- アイコンと起動画面の元の絵は `assets/`。`npx @capacitor/assets generate --android` で書き出し、`mipmap-anydpi-v26/` の 2 つの XML は元のまま使う（余白を足さないため）
+- ストアの文と画像： `docs/store/`
+
+## ライセンス
+
+著作権はテックジム株式会社に帰属します（All rights reserved）。許可のない複製・改変・再配布、Web サイトやアプリとしての公開・販売はできません。テックジムの受講生は、学習のために複製・改変できます（商用利用は不可）。くわしくは [`LICENSE`](LICENSE)。フォントなど、ほかの人の作った物は、それぞれのライセンスに従います。

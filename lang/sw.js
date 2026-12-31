@@ -110,4 +110,10 @@ export default {
   hs3: "Chonga uso. Ukigonga kupita kiasi, unapinda kidogo.",
   s3: "Kwenye uso",
   hBody: "Gonga nje ya mstari wa wino kutengeneza umbo la sanamu, kisha toa mwili, mikono na mavazi, na mwisho uso. Ukikaribia sehemu ya juu ya sanamu, sauti huwa nyembamba. Ukiendelea kugonga penye sauti nyembamba, mti hubonyea au kupinda kidogo na kubaki hivyo. Unaweza kuacha na kuendelea baadaye.",
+  rest: "Pumzika kidogo",
+  resume: "Endelea",
+  redo: "Tazama tangazo ili uchonge uso upya",
+  redone: "Umechongwa upya: {n}",
+  privacy: "Sera ya faragha",
+  adset: "Mipangilio ya matangazo",
 };

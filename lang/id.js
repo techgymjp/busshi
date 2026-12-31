@@ -110,4 +110,10 @@ export default {
   hs3: "Ukir wajahnya. Terlalu banyak ketukan membuatnya sedikit miring.",
   s3: "Ke wajah",
   hBody: "Ketuk di luar garis tinta untuk membentuk patung, lalu munculkan tubuh, tangan, dan jubah, terakhir wajah. Makin dekat permukaan, makin tinggi bunyinya. Jika terus diketuk di tempat yang bunyinya tinggi, kayu sedikit penyok atau miring, dan tetap begitu. Kamu bisa berhenti dan melanjutkan nanti.",
+  rest: "Istirahat sejenak",
+  resume: "Lanjutkan",
+  redo: "Tonton iklan untuk mengukir ulang wajah",
+  redone: "Diukir ulang: {n}",
+  privacy: "Kebijakan privasi",
+  adset: "Setelan iklan",
 };

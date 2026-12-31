@@ -110,4 +110,10 @@ export default {
   hs3: "Entalhe o rosto. Batidas demais o deformam um pouco.",
   s3: "Ao rosto",
   hBody: "Bata fora da linha de tinta para formar a imagem; depois revele o corpo, as mãos e as vestes e, por fim, o rosto. O som fica mais agudo perto da superfície. Se continuar batendo onde o som é agudo, a madeira afunda ou se deforma um pouco, e fica assim. Você pode parar e continuar depois.",
+  rest: "Uma pausa",
+  resume: "Continuar",
+  redo: "Ver um anúncio e talhar o rosto de novo",
+  redone: "Rosto talhado de novo: {n}",
+  privacy: "Política de privacidade",
+  adset: "Definições de anúncios",
 };

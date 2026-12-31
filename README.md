@@ -64,10 +64,14 @@
 
 ### 立体の像（どの向きからも彫れる像）
 
-`js/solid.js` が計算、`statues/*.bin` が形です。今は半跏思惟像の 1 体で、「彫る」で出ます（まだ彫ったことがなければ必ず、その後は `js/config.js` の `solidRate` の割合）。`?kind=hanka` を付けると必ず出ます。
+`js/solid.js` が計算、`statues/*.bin` が形です。「彫る」では、次の 13 体のどれかが木の中にいます。まだ棚にない像から先に出て、ひと通り彫ると、前とちがう像が出ます。
 
-- 形は `tools/hanka.mjs` の式で一から作りました。実在の像の写しや写真、3D の計測データは使っていません。
+釈迦如来・阿弥陀如来・大日如来・半跏思惟像・十一面観音・千手観音・観音菩薩・地蔵菩薩・不動明王・毘沙門天・仁王・阿修羅・無著
+
+`?kind=` に `js/solid.js` の `SOLIDS` の名前（`shaka` など）を付けると、その像が出ます。名前の終わりの `2`（`dainichi2` など）は、工房の同じ種類の像と分けるための印で、文言は同じものを使います。
+
+- 形は `tools/<名前>.mjs` の式で一から作りました（部品は `tools/kit.mjs`）。姿の決まりごとは、広く知られた古い像を手本にしています。実在の像の写しや写真、3D の計測データは使っていません。
 - 形を直したら `tools/bake.mjs` で書き出します（使い方はファイルの先頭）。遊ぶ時には、道具も外のライブラリも使いません。
 - **公開した後に `.bin` を変えると、棚に置かれた像の形も変わります。** 直す時は、別の名前で書き出してください。
 
-検査：`node test/solid.test.mjs`（立体の像）、`node test/statue.test.mjs`、`node test/wood.test.mjs`、`node test/shelf.test.mjs`
+検査：`node test/solid.test.mjs`（立体の像。`node test/solid.test.mjs shaka amida` のように、像を選んで分けて走らせられる）、`node test/statue.test.mjs`、`node test/wood.test.mjs`、`node test/shelf.test.mjs`

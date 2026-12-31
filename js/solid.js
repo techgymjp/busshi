@@ -6,8 +6,24 @@ import { NX, NY, SX, SY, smooth, clamp, noise, grid } from './wood.js';
 import { MIDZ } from './body.js';
 import { Statue } from './statue.js';
 const { min, max, hypot, floor, round, sqrt, sin, cos } = Math;
-export const DEEP = 0.17; // 立体の像は奥行きがあるので、木を前と後ろへこれだけ厚くする
-export const SOLIDS = { hanka: { cx: -0.04, cy: 0.705, s: 0.165, rot: 0.1 } }; // 立体の像と、顔のある所
+export const DEEP = 0.17; // 立体の像は奥行きがあるので、木を前と後ろへこれだけ厚くする（足りない像は、もっと厚く）
+// 立体の像と、顔のある所。名前の終わりの 2 は、前からある像（高さの表の像）と分けるための印
+export const SOLIDS = {
+  shaka: { cx: 0, cy: 0.72, s: 0.1789, rot: 0 },
+  amida: { cx: 0, cy: 0.72, s: 0.183, rot: 0 },
+  dainichi2: { cx: 0, cy: 0.655, s: 0.1643, rot: 0 },
+  hanka: { cx: -0.04, cy: 0.705, s: 0.165, rot: 0.1 },
+  juichimen: { cx: -0.012, cy: 0.825, s: 0.1227, rot: 0.02 },
+  senju: { cx: 0, cy: 0.59, s: 0.1456, rot: 0 },
+  kannon: { cx: 0, cy: 0.87, s: 0.1082, rot: 0 },
+  jizo2: { cx: 0, cy: 0.83, s: 0.1456, rot: 0 },
+  fudo: { cx: 0, cy: 0.655, s: 0.1851, rot: 0 },
+  bishamon: { cx: 0, cy: 0.72, s: 0.1123, rot: 0 },
+  nio2: { cx: -0.075, cy: 0.73, s: 0.1477, rot: -0.06 },
+  ashura: { cx: 0, cy: 0.785, s: 0.1165, rot: 0 },
+  muchaku: { cx: 0, cy: 0.83, s: 0.1456, rot: 0.03 },
+};
+export const plain = k => k.replace(/2$/, ''); // 文言を引く時の名前
 
 const ready = {}, wait = {};
 export const got = k => ready[k];
@@ -25,7 +41,11 @@ export function parse(name, b) {
   let flex = new Float32Array(n); for (let i = 0; i < n; i++) flex[i] = smooth(0.16, 0.55, th[i]) * smooth(-1.19, -1.03, P[i * 3 + 1]);
   flex = even(flex, 30);
   const sink = even(th.map(v => v * 0.024), 12); // 太さに合わせた、へこみの限度
-  return { name, n, flex, sink, P, N, Q: A, NQ: mark, G: unit(G), area, ao, th, skull, ix, face: SOLIDS[name] };
+  let far = 0; for (let i = 2; i < P.length; i += 3) far = max(far, Math.abs(P[i] - MIDZ));
+  // となりの点の表。半跏は、前に彫られた像の形を変えないため、使わない
+  let next = null; if (name !== 'hanka') { const at = new Uint32Array(n + 1); for (let i = 0; i < n; i++) at[i + 1] = at[i] + deg[i]; const to = new Uint16Array(at[n]), w = at.slice(); for (let i = 0; i < t; i += 3) for (let c = 0; c < 3; c++) { const v = ix[i + c]; to[w[v]++] = ix[i + (c + 1) % 3]; to[w[v]++] = ix[i + (c + 2) % 3]; } next = { at, to };
+    for (let k = 0; k < 14; k++) { const o = mark.slice(); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { let v = o[i * 3 + c]; for (let j = at[i]; j < at[i + 1]; j++) v += o[to[j] * 3 + c]; mark[i * 3 + c] = v / (1 + at[i + 1] - at[i]); } unit(mark); } } // 細かい粒の先では、ならした形の向きが乱れて、木がとげのように見える。向きもならす
+  return { name, n, next, deep: max(DEEP, far + MIDZ + 0.01), flex, sink, P, N, Q: A, NQ: mark, G: unit(G), area, ao, th, skull, ix, face: SOLIDS[name] };
 }
 function facing(P, ix, G, area) { for (let i = 0; i < ix.length; i += 3) { const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3, x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2], u = P[c] - P[a], v = P[c + 1] - P[a + 1], w = P[c + 2] - P[a + 2], n = y * w - z * v, m = z * u - x * w, o = x * v - y * u; for (const k of [a, b, c]) { G[k] += n; G[k + 1] += m; G[k + 2] += o; } if (area) { const s = hypot(n, m, o) / 6; area[a / 3] += s; area[b / 3] += s; area[c / 3] += s; } } }
 const unit = G => { for (let i = 0; i < G.length; i += 3) { const l = hypot(G[i], G[i + 1], G[i + 2]) || 1; G[i] /= l; G[i + 1] /= l; G[i + 2] /= l; } return G; };
@@ -37,7 +57,7 @@ function front(m) {
   const r = {}; return m.form = { head: m.face, sit: true, at(x, y) { const k = clamp(round((y + SY / 2) / DY), 0, NY - 1) * NX + clamp(round((x + SX / 2) / DX), 0, NX - 1), z = F[k]; r.h = z < -5 ? -1 : clamp(z - MIDZ, 0.004, 0.345); r.head = false; r.part = 3; return r; } };
 }
 // シルエットを彫る前の、四角い木
-export function block(k, seed) { const m = ready[k], s = new Statue(seed, k, { form: front(m) }); s.deepen = DEEP; s.mesh = m; for (let i = 0; i < s.H.length; i++) s.H[i] += DEEP; s.B.fill(2 * MIDZ - DEEP); return s; }
+export function block(k, seed) { const m = ready[k], s = new Statue(seed, k, { form: front(m) }); s.deepen = m.deep; s.mesh = m; for (let i = 0; i < s.H.length; i++) s.H[i] += m.deep; s.B.fill(2 * MIDZ - m.deep); return s; }
 // 手順から、同じ像を組み立てる。l: [シルエット, 体, 顔]
 export function solid(k, seed, l) { const b = block(k, seed).run(l[0]); if (l.length < 2) return b; const s = new Solid(b.mesh, seed, b).stand(true); s.run(l[1]); if (l.length > 2) { s.part = 1; s.run(l[2]); } return s; }
 
@@ -47,7 +67,7 @@ function chop(x, y, z) { const i = floor(x), j = floor(y), k = floor(z); let a =
 
 export class Solid extends Statue {
   constructor(mesh, seed, st) {
-    super(seed, mesh.name, { bare: true }); const { n, P, skull } = this.mesh = mesh; Object.assign(this, { solid: true, stage: 1, part: 0, logs: [[], []], strokes: st?.strokes || 0, face: mesh.face, gx: 0, gy: mesh.face.cy, foot: 0.52, sizes: [C.solidSize, C.solidFace], deeps: [C.solidDeep, C.solidFaceDeep], L: new Float32Array(n), D: new Float32Array(n), W: new Float32Array(n * 3), pos: P.slice(), nor: new Int16Array(n * 4), hitv: new Uint8Array(n), moved: true, spot: null, from: null, t: 1, flex: mesh.flex });
+    super(seed, mesh.name, { bare: true }); const { n, P, skull } = this.mesh = mesh; Object.assign(this, { solid: true, stage: 1, part: 0, logs: [[], []], strokes: st?.strokes || 0, face: mesh.face, gx: 0, gy: mesh.face.cy, foot: 0.52, sizes: [C.solidSize, C.solidFace * mesh.face.s / 0.165], deeps: [C.solidDeep, C.solidFaceDeep], L: new Float32Array(n), D: new Float32Array(n), W: new Float32Array(n * 3), pos: P.slice(), nor: new Int16Array(n * 4), hitv: new Uint8Array(n), moved: true, spot: null, from: null, t: 1, flex: mesh.flex });
     for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], k = skull[i] ? 0.72 : 1; this.L[i] = max(0.026, (0.026 + 0.060 * chop(x * 7.5 + 3, y * 4.8 + seed % 13, z * 7.5) + 0.024 * noise(x * 5 + z * 4, y * 4 + 7)) * k); if (st) { const j = st.idx(x, y); if (st.D[j]) this.D[i] = min(C.overMax, mesh.sink[i], st.D[j] * 0.5) * this.flex[i]; } }
     this.all();
   }
@@ -58,7 +78,7 @@ export class Solid extends Statue {
   put(i) {
     const { P, N, Q, NQ } = this.mesh, l = this.L[i], k = smooth(0.004, 0.034, l), a = i * 3, d = this.D[i]; let e = 1; if (this.t < 1) e = this.t * this.t * (3 - 2 * this.t);
     for (let c = 0; c < 3; c++) { const p = a + c, n = N[p] + (NQ[p] - N[p]) * k; this.pos[p] = P[p] + (Q[p] - P[p]) * k + n * l - NQ[p] * d + this.W[p]; }
-    if (e < 1) { const z = this.pos[a + 2] - MIDZ; this.pos[a + 2] = MIDZ + z + (Math.sign(NQ[a + 2] || 1) * (-MIDZ + DEEP) - z) * (1 - e) * 0.9; }
+    if (e < 1) { const z = this.pos[a + 2] - MIDZ; this.pos[a + 2] = MIDZ + z + (Math.sign(NQ[a + 2] || 1) * (-MIDZ + this.mesh.deep) - z) * (1 - e) * 0.9; }
   }
   // 面の向き。変わった点のまわりだけ求め直す
   shade(all) {
@@ -86,7 +106,14 @@ export class Solid extends Statue {
     const R = this.sizes[this.part], deep = this.deeps[this.part], q = this.pos, F = this.hitv, S = this.strokes, T = this.hits = []; let left = 0, w = 0, over = 0;
     for (let i = 0, a = 0; i < this.mesh.n; i++, a += 3) { const dy = q[a + 1] - y; if (dy > R || dy < -R) continue; const dx = q[a] - x, dz = q[a + 2] - z, e = (dx * dx + dy * dy * 0.7 + dz * dz) / (R * R); if (e >= 1 || !this.mine(i)) continue;
       const k = (1 - e) * this.mesh.area[i], b = deep * (1 - e) * (0.86 + 0.28 * noise(q[a] * 46 + S, q[a + 1] * 7 + q[a + 2] * 40)), c = min(max(0, this.L[i] - this.low(i)), b); this.L[i] -= c; T.push(i); over += (b - c) * this.mesh.area[i]; left += this.L[i] * k; w += k; F[i] = 1; }
-    if (!w) return null; const o = this.press(x, y, z, over / w / deep, R); for (const i of T) this.put(i); if (!this.quiet) this.shade(); return { left: left / w, over: o };
+    if (!w) return null; this.fall(T); const o = this.press(x, y, z, over / w / deep, R); for (const i of T) this.put(i); if (!this.quiet) this.shade(); return { left: left / w, over: o };
+  }
+  // まわりが彫れたのに 1 点だけ飛び出した木は、支えがないので一緒に落ちる
+  fall(T) {
+    const g = this.mesh.next; if (!g) return; const L = this.L, F = this.hitv, U = this.seen ??= new Uint8Array(this.mesh.n); for (const i of T) U[i] = 1;
+    for (let r = 0, a = 0; r < 3; r++) { const m = T.length; for (; a < m; a++) for (let j = g.at[T[a]]; j < g.at[T[a] + 1]; j++) { const i = g.to[j]; if (!U[i] && this.mine(i)) { U[i] = F[i] = 1; T.push(i); } } }
+    for (let r = 0; r < 4; r++) for (const i of T) { let s = 0; for (let j = g.at[i]; j < g.at[i + 1]; j++) s += L[g.to[j]]; const v = s / (g.at[i + 1] - g.at[i] || 1) + 0.0006; if (L[i] > v) L[i] = max(v, min(L[i], this.low(i))); }
+    for (const i of T) U[i] = 0;
   }
   // もう木のない所を続けて叩くと、へこみながら、決まった向きへ少しずつずれていく。1、2 回なら何も起きない
   press(x, y, z, o, r) {

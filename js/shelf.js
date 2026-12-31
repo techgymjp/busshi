@@ -4,7 +4,7 @@
 import { store, tr } from './i18n.js';
 import { Wood } from './wood.js';
 import { carved } from './statue.js';
-import { SOLIDS, solid } from './solid.js';
+import { SOLIDS, solid, plain } from './solid.js';
 const KEY = 'shelf', VERSION = 1;
 export const all = () => { try { const a = JSON.parse(store.get(KEY)); return Array.isArray(a) ? a : []; } catch { return []; } };
 const put = a => { try { localStorage.setItem('busshi.' + KEY, JSON.stringify(a)); return true; } catch { return false; } };
@@ -23,6 +23,6 @@ export const mark = (id, o) => put(all().map(e => (e.id === id ? { ...e, ...o } 
 export const rebuild = e => (SOLIDS[e.k] ? solid(e.k, e.s, steps(e.l)) : e.b ? carved(e.s, e.k, e.l.map(l => l && unpack(l)), { nata: e.m === 'nata', q: e.q, v: e.b }) : Wood.replay(e.s, unpack(e.l)));
 export const remove = id => put(all().filter(e => e.id !== id));
 export function draw(box, open) {
-  const a = all().reverse(); box.replaceChildren(...a.map(e => { const b = document.createElement('button'), m = new Image(), s = document.createElement('span'), n = document.createElement('small'); b.className = 'statue'; m.src = e.i; m.alt = ''; s.textContent = tr('k_' + e.k); n.textContent = [!e.b && tr('n', { n: e.n }), e.m && tr(how(e))].filter(Boolean).join(' · '); b.append(m, s, n); b.onclick = () => open(e.id); return b; }));
+  const a = all().reverse(); box.replaceChildren(...a.map(e => { const b = document.createElement('button'), m = new Image(), s = document.createElement('span'), n = document.createElement('small'); b.className = 'statue'; m.src = e.i; m.alt = ''; s.textContent = tr('k_' + plain(e.k)); n.textContent = [!e.b && tr('n', { n: e.n }), e.m && tr(how(e))].filter(Boolean).join(' · '); b.append(m, s, n); b.onclick = () => open(e.id); return b; }));
   return a.length;
 }

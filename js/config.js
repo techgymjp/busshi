@@ -49,7 +49,6 @@ export const C = {
   solidFace: 0.040,
   solidFaceDeep: 0.018,
   toneSolid: 0.055,     // 立体の像：残りがこの厚みより薄くなると、音が高くなり始める
-  solidRate: 0.4,       // 「彫る」で、立体の像の木が出る割合（1 体目を彫った後）
   backSize: 0.12,       // 裏から中をくり抜く：一打の大きさと深さ
   backDeep: 0.055,
   wallThick: 0.15,      // くり抜いた後に残す、壁の厚み

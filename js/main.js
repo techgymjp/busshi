@@ -1,7 +1,7 @@
 // 進行・操作・結果とシェア
 import { C } from './config.js';
 import { Statue, Face, Back, carved } from './statue.js';
-import { SOLIDS, Solid, solid, load as loadSolid, got } from './solid.js';
+import { plain, SOLIDS, Solid, solid, load as loadSolid, got } from './solid.js';
 import { Wood, Blank, kindOf, tiltOf, glassy, eyes, SY, BACK, NX, NY } from './wood.js';
 import { View, mul, LIGHT } from './gl.js';
 import * as snd from './audio.js';
@@ -127,7 +127,7 @@ const hushed = () => snd.scene(scene()) || snd.mood(result === 'none' || course 
 function hint() { $('hint').textContent = mode === 'eyes' ? tr('eyeHint') : mode === 'split' ? tr(tries ? 'slip' : 'wedge') : wood?.free ? (wood.stage && wood.strokes - (wood.hintAt || 0) > 24 ? '' : wood.part || wood instanceof Face ? tr('hs3') : wood instanceof Back ? tr('hollow') : !wood.stage ? tr('hs1') : wood.scoop ? tr('d_nata') : tr('hs2')) : !wood?.strokes && course === 'mushin' ? tr('d_mushin') : hintStep ? tr('h' + hintStep) : ''; }
 function marks() { const n = wood.strokes; $('marks').replaceChildren(...Array.from({ length: wood.limit > 90 ? 0 : wood.limit }, (_, i) => { const e = document.createElement('i'); if (i >= wood.limit - n) e.className = 'used'; return e; })); $('marks').setAttribute('aria-label', `${wood.limit - n} / ${wood.limit}`); }
 // 何の像かは、出てきた後に言う。はじめの 1 体だけは、いちばん飾りのない如来の木を選ぶ
-function about(k, m) { $('say').textContent = k ? tr('k_' + k) + (m ? ` · ${tr(m)}` : '') : result === 'still' ? tr('still') : ''; $('about').textContent = k ? tr('t_' + (m || k)) : ''; }
+function about(k, m) { k = k && plain(k); $('say').textContent = k ? tr('k_' + k) + (m ? ` · ${tr(m)}` : '') : result === 'still' ? tr('still') : ''; $('about').textContent = k ? tr('t_' + (m || k)) : ''; }
 function begin(w) { wood = w; view.zoom = null; stopWord(); view.setWood(w); $('stop').disabled = !w.strokes; stage.classList.remove('light'); view.yaw = view.pitch = 0; hintStep = store.get('hint') ? 0 : 1; marks(); setMode('play'); hint(); hushed(); wake(0.5); }
 function reset() { finishAt = 0; result = ''; looking = front = spin = halve = pan = null; day = ''; view.zoom = null; view.eye = view.cut = null; view.light = null; about(); P.id = null; P.kind = ''; view.chips = []; view.dust = []; view.tool = null; snd.hush(); gauge(false); }
 function buttons(o) { for (const id of ['more', 'flip', 'split', 'gaze', 'next', 'down', 'toShelf2', 'top']) $(id).hidden = !o.includes(id); }
@@ -162,15 +162,16 @@ function keepJob() { if (!job || job.way !== course || !wood.free) return; if (j
 function dropJob() { if (job) store.set('w_' + job.way, ''); job = null; }
 let whole = null; // 彫っている像の全身
 const stopWord = () => { $('stop').textContent = tr(wood instanceof Statue && wood.stage && !wood.scoop && !wood.part ? 's3' : 'stop'); $('stop').style.visibility = wood?.free && !wood.stage ? 'hidden' : ''; };
-// 立体の像を彫る木か。まだ彫ったことがなければ、かならず選ぶ
-const pickSolid = () => (SOLIDS[qs.get('kind')] ? qs.get('kind') : qs.has('seed') ? '' : Object.keys(SOLIDS).find(k => !shelf.all().some(e => e.k === k)) || (Math.random() < C.solidRate ? Object.keys(SOLIDS)[Math.random() * Object.keys(SOLIDS).length | 0] : ''));
+// 「彫る」の像を選ぶ。まだ棚にない像から順に出し、ひと通り彫ったら、前と違う像を出す
+const pickSolid = () => { const a = Object.keys(SOLIDS), n = shelf.all().filter(e => SOLIDS[e.k]), left = a.filter(k => !n.some(e => e.k === k)), l = left.length ? left : a.filter(k => k !== n.at(-1)?.k); return SOLIDS[qs.get('kind')] ? qs.get('kind') : qs.has('seed') ? '' : l[Math.random() * l.length | 0]; };
+let ahead = ''; const readAhead = () => { let j = loadJob('free'); ahead = j ? j.d || '' : ahead || pickSolid(); if (ahead) loadSolid(ahead).catch(() => {}); }; // 次に彫る像の形だけを、先に読む
 let asked = 0;
 function craft(k) {
   reset(); course = k; kept = null; job = null; if (k === 'mushin') return begin(new Blank(seed++));
   job = loadJob(k); if (k === 'yose' && !job) return goPick();
-  const d = k !== 'free' ? '' : job ? job.d : pickSolid();
+  const d = k !== 'free' ? '' : job ? job.d : ahead || pickSolid(); ahead = d || '';
   if (d && !got(d)) { const me = ++asked, m = mode; $('start').disabled = $('next').disabled = true; loadSolid(d).catch(() => {}).then(() => { $('start').disabled = $('next').disabled = false; if (me !== asked || mode !== m) return; if (got(d)) craft(k); else if (!job) craftPlain(k); }); return; }
-  if (d && !job) job = { way: k, d, s: seed++, st: 0, l: [[]], k: null, v: 2 };
+  if (d && !job) job = { way: k, d, s: seed++, st: 0, l: [[]], k: null, v: 2 }; if (d) ahead = '';
   craftPlain(k);
 }
 function craftPlain(k) {
@@ -213,7 +214,7 @@ function nextStage() {
 // 像ができた。棚に置き、造り方ごとの続きへ
 function done() {
   const way = course, m = way === 'free' || way === 'ichi' || way === 'wari' ? '' : way; result = 'found'; showEnd(way === 'ichi' ? 'flip' : way === 'wari' ? 'split' : way === 'yose' ? 'gaze' : 'next', wood.kind, m); setMode('end'); hushed();
-  kept = shelf.add(wood, thumb(), m, { b: job.v || 1, l: job.l, q: job.h }); if (way === 'ichi' || way === 'wari') { job.st = 3; job.b = []; job.k = kept; store.set('w_' + way, JSON.stringify(job)); } else dropJob();
+  kept = shelf.add(wood, thumb(), m, { b: job.v || 1, l: job.l, q: job.h }); if (way === 'free') setTimeout(() => { if (mode === 'end') readAhead(); }, 600); if (way === 'ichi' || way === 'wari') { job.st = 3; job.b = []; job.k = kept; store.set('w_' + way, JSON.stringify(job)); } else dropJob();
 }
 function toBack(f, t) { front = f; kept = job?.k || kept; turnTo(new Back(f), () => begin(wood), null, t); }
 // 裏をくり抜き終えた。明王などは内側から玉眼を入れ、表へ回して見る
@@ -349,7 +350,7 @@ await setLang(lang, false); picker($('lang'), words); words(); paintSound(); doc
 try {
   dpr = qs.get('q') === 'high' ? devicePixelRatio : Math.min(devicePixelRatio || 1, low ? 1.35 : 2); view = new View(cv, low); view.q = low ? 0 : 1; view.onrestore = () => wake(0.2); snd.setMuted(!on); view.yaw = 0.3; goTitle();
   await snd.load(k => { $('load').firstElementChild.style.transform = `scaleX(${k})`; }).catch(() => {}); // 音がそろってから始められるようにする
-  loaded = true; wake(); for (const k in SOLIDS) loadSolid(k).catch(() => {}); // 立体の像の形は、題名を見ている間に読む
+  loaded = true; wake(); readAhead(); // 立体の像の形は、題名を見ている間に読む
    $('load').hidden = true; $('start').hidden = false;
 } catch (e) { console.error(e); $('load').firstElementChild.hidden = true; $('load').lastElementChild.textContent = tr('nogl'); $('load').lastElementChild.removeAttribute('data-t'); }
 if (qs.has('debug')) window.__b = { get wood() { return wood; }, view, C, get mode() { return mode; }, finish, P, get tilt() { return tilt; }, get aim() { return aim; }, get job() { return job; }, get pan() { return pan; }, get frames() { return frames; } };

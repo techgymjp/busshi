@@ -100,7 +100,7 @@
 
 ビルドは GitHub Actions（`.github/workflows/android.yml`）で行います。`npm run build:app` で `www/` にまとめる時に、`@web-only` と書いた行（検査用の `window.__b`）と OGP を取り除きます。GitHub Secrets に署名鍵（`ANDROID_KEYSTORE_BASE64` `ANDROID_KEYSTORE_PASSWORD` `ANDROID_KEY_ALIAS` `ANDROID_KEY_PASSWORD`）があれば、本番広告の AAB も Artifact に上げます。
 
-- AdMob のアプリ ID： `android/app/src/main/res/values/strings.xml` の `admob_app_id`（**いまは Google のテスト用。公開前に差し替える**）
+- AdMob のアプリ ID： `android/app/src/main/res/values/strings.xml` の `admob_app_id`
 - 本番の広告ユニット ID： `js/ads.js` の `UNITS.production`（空の種類は、本番のビルドでは出さない）
 - アイコンと起動画面の元の絵は `assets/`。`npx @capacitor/assets generate --android` で書き出し、`mipmap-anydpi-v26/` の 2 つの XML は元のまま使う（余白を足さないため）
 - ストアの文と画像： `docs/store/`

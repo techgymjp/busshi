@@ -88,5 +88,5 @@ export default {
   hs2: "Batida a batida, revele o corpo e as vestes.",
   hs3: "Entalhe o rosto. Batidas demais o deformam um pouco.",
   s3: "Ao rosto",
-  hBody: "Oficina: bata fora da linha de tinta para formar a imagem; depois revele o corpo, as mãos e as vestes e, por fim, o rosto. O som fica mais agudo perto da superfície. Se continuar batendo onde o som é agudo, a madeira afunda ou se deforma um pouco, e fica assim. Você pode parar e continuar depois.",
+  hBody: "Bata fora da linha de tinta para formar a imagem; depois revele o corpo, as mãos e as vestes e, por fim, o rosto. O som fica mais agudo perto da superfície. Se continuar batendo onde o som é agudo, a madeira afunda ou se deforma um pouco, e fica assim. Você pode parar e continuar depois.",
 };

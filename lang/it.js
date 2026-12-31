@@ -88,5 +88,5 @@ export default {
   hs2: "Colpo dopo colpo, fai emergere il corpo e le vesti.",
   hs3: "Scolpisci il volto. Troppi colpi lo deformano un po'.",
   s3: "Al volto",
-  hBody: "Bottega: batti fuori dalla linea d'inchiostro per formare la statua, poi fai emergere il corpo, le mani e le vesti, e infine il volto. Il suono si fa più acuto vicino alla superficie. Se continui dove il suono è acuto, il legno si incava o si deforma un po', e resta così. Puoi fermarti e continuare dopo.",
+  hBody: "Batti fuori dalla linea d'inchiostro per formare la statua, poi fai emergere il corpo, le mani e le vesti, e infine il volto. Il suono si fa più acuto vicino alla superficie. Se continui dove il suono è acuto, il legno si incava o si deforma un po', e resta così. Puoi fermarti e continuare dopo.",
 };

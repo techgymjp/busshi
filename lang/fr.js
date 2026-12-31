@@ -88,5 +88,5 @@ export default {
   hs2: "Coup après coup, dégagez le corps et les drapés.",
   hs3: "Sculptez le visage. Trop de coups le déforment un peu.",
   s3: "Au visage",
-  hBody: "Atelier : tapez hors du trait d'encre pour former la statue, puis dégagez le corps, les mains et les drapés, et enfin le visage. Le son devient plus aigu près de la surface. Si vous continuez là où le son est aigu, le bois se creuse ou se déforme un peu, et reste ainsi. Vous pouvez arrêter et reprendre plus tard.",
+  hBody: "Tapez hors du trait d'encre pour former la statue, puis dégagez le corps, les mains et les drapés, et enfin le visage. Le son devient plus aigu près de la surface. Si vous continuez là où le son est aigu, le bois se creuse ou se déforme un peu, et reste ainsi. Vous pouvez arrêter et reprendre plus tard.",
 };

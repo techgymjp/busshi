@@ -88,5 +88,5 @@ export default {
   hs2: "Cốc cốc: gõ cho thân và áo hiện ra.",
   hs3: "Khắc khuôn mặt. Gõ quá nhiều sẽ hơi méo.",
   s3: "Đến khuôn mặt",
-  hBody: "Xưởng: gõ bên ngoài nét mực để tạo hình tượng, rồi gõ cho thân, tay và áo hiện ra, cuối cùng là khuôn mặt. Càng gần bề mặt, tiếng càng cao. Nếu cứ gõ chỗ tiếng cao, gỗ sẽ hơi lõm hoặc méo và giữ nguyên như vậy. Bạn có thể dừng và làm tiếp sau.",
+  hBody: "Gõ bên ngoài nét mực để tạo hình tượng, rồi gõ cho thân, tay và áo hiện ra, cuối cùng là khuôn mặt. Càng gần bề mặt, tiếng càng cao. Nếu cứ gõ chỗ tiếng cao, gỗ sẽ hơi lõm hoặc méo và giữ nguyên như vậy. Bạn có thể dừng và làm tiếp sau.",
 };

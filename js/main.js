@@ -118,17 +118,13 @@ function endCut() {
 }
 
 // ---------------- 進行 ----------------
-let hintStep = 0, course = 'free', front = null, spin = null, halve = null, job = null, pan = null, aim = 0, tilt = 0, tries = 0, day = '', kept = null; // course: free / daily（今日の十刀）/ 工房の造り方（ichi nata wari yose mushin）。job: 工房で途中までの仕事。front: 裏を彫っている間の、表の木
+let hintStep = 0, course = 'free', front = null, spin = null, halve = null, job = null, pan = null, aim = 0, tilt = 0, tries = 0, day = '', kept = null; // course: free（彫る。全身の像）/ daily（今日の十刀）/ 工房の造り方（ichi nata wari yose mushin）。job: 工房で途中までの仕事。front: 裏を彫っている間の、表の木
 const hushed = () => snd.mood(result === 'none' || course === 'mushin' && mode === 'play' ? 0 : mode === 'play' ? clamp((wood.limit - wood.strokes - 1) / C.musicQuiet, 0, 1) : 1);
 function hint() { $('hint').textContent = mode === 'eyes' ? tr('eyeHint') : mode === 'split' ? tr(tries ? 'slip' : 'wedge') : wood?.free ? (wood.stage && wood.strokes - (wood.hintAt || 0) > 24 ? '' : wood instanceof Face ? tr('hs3') : wood instanceof Back ? tr('hollow') : !wood.stage ? tr('hs1') : wood.scoop ? tr('d_nata') : tr('hs2')) : !wood?.strokes && course === 'mushin' ? tr('d_mushin') : hintStep ? tr('h' + hintStep) : ''; }
 function marks() { const n = wood.strokes; $('marks').replaceChildren(...Array.from({ length: wood.limit > 90 ? 0 : wood.limit }, (_, i) => { const e = document.createElement('i'); if (i >= wood.limit - n) e.className = 'used'; return e; })); $('marks').setAttribute('aria-label', `${wood.limit - n} / ${wood.limit}`); }
 // 何の像かは、出てきた後に言う。はじめの 1 体だけは、いちばん飾りのない如来の木を選ぶ
 function about(k, m) { $('say').textContent = k ? tr('k_' + k) + (m ? ` · ${tr(m)}` : '') : result === 'still' ? tr('still') : ''; $('about').textContent = k ? tr('t_' + (m || k)) : ''; }
 function begin(w) { wood = w; view.zoom = null; stopWord(); view.setWood(w); $('stop').disabled = !w.strokes; stage.classList.remove('light'); view.yaw = view.pitch = 0; hintStep = store.get('hint') ? 0 : 1; marks(); setMode('play'); hint(); hushed(); wake(0.5); }
-function newWood() {
-  reset(); course = 'free'; job = null; kept = null; if (!qs.has('seed') && !shelf.all().length) while (kindOf(seed) !== 'nyorai') seed++;
-  begin(new Wood(seed++));
-}
 function reset() { finishAt = 0; result = ''; looking = front = spin = halve = pan = null; day = ''; view.zoom = null; view.eye = view.cut = null; view.light = null; about(); P.id = null; P.kind = ''; view.chips = []; view.dust = []; view.tool = null; snd.hush(); gauge(false); }
 function buttons(o) { for (const id of ['more', 'flip', 'split', 'gaze', 'next', 'down', 'toShelf2', 'top']) $(id).hidden = !o.includes(id); }
 function finish(all) {
@@ -195,7 +191,7 @@ function nextStage() {
 }
 // 像ができた。棚に置き、造り方ごとの続きへ
 function done() {
-  const way = course, m = way === 'ichi' || way === 'wari' ? '' : way; result = 'found'; showEnd(way === 'ichi' ? 'flip' : way === 'wari' ? 'split' : way === 'yose' ? 'gaze' : 'next', wood.kind, m); setMode('end'); hushed();
+  const way = course, m = way === 'free' || way === 'ichi' || way === 'wari' ? '' : way; result = 'found'; showEnd(way === 'ichi' ? 'flip' : way === 'wari' ? 'split' : way === 'yose' ? 'gaze' : 'next', wood.kind, m); setMode('end'); hushed();
   kept = shelf.add(wood, thumb(), m, { b: 1, l: job.l, q: job.h }); if (way === 'ichi' || way === 'wari') { job.st = 3; job.b = []; job.k = kept; store.set('w_' + way, JSON.stringify(job)); } else dropJob();
 }
 function toBack(f, t) { front = f; kept = job?.k || kept; turnTo(new Back(f), () => begin(wood), null, t); }
@@ -286,8 +282,8 @@ function tap(p) { const k = wood.tap(p[0], p[1]); snd.tap(k); view.rip = [p[0], 
 addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d && mode === 'split' && e.target.tagName !== 'SELECT') { aim = clamp(aim + d * 0.012, -0.4, 0.4); placeWedge(); e.preventDefault(); return; }
   if (!d || mode !== 'play' || e.target.tagName === 'SELECT') return; view.yaw = clamp(view.yaw + d * 0.07, -1.05, 1.05); e.preventDefault(); wake(); });
 
-$('start').onclick = () => { snd.wake(); newWood(); };
-$('next').onclick = () => { snd.wake(); if (ways.includes(course)) craft(course); else newWood(); };
+$('start').onclick = () => { snd.wake(); craft('free'); };
+$('next').onclick = () => { snd.wake(); craft(course === 'daily' ? 'free' : course); };
 $('daily').onclick = () => { snd.wake(); daily(); };
 $('flip').onclick = () => { snd.wake(); const f = wood, id = kept; reset(); kept = id; toBack(f, 0); };
 $('more').onclick = () => { snd.wake(); view.yaw = view.pitch = 0; result = ''; setMode('play'); hushed(); wake(); };
@@ -337,4 +333,4 @@ try {
   await snd.load(k => { $('load').firstElementChild.style.transform = `scaleX(${k})`; }).catch(() => {}); // 音がそろってから始められるようにする
   loaded = true; wake();   $('load').hidden = true; $('start').hidden = false;
 } catch (e) { console.error(e); $('load').firstElementChild.hidden = true; $('load').lastElementChild.textContent = tr('nogl'); $('load').lastElementChild.removeAttribute('data-t'); }
-if (qs.has('debug')) window.__b = { get wood() { return wood; }, view, C, get mode() { return mode; }, newWood, finish, P, get tilt() { return tilt; }, get aim() { return aim; }, get job() { return job; }, get pan() { return pan; }, get frames() { return frames; } };
+if (qs.has('debug')) window.__b = { get wood() { return wood; }, view, C, get mode() { return mode; }, finish, P, get tilt() { return tilt; }, get aim() { return aim; }, get job() { return job; }, get pan() { return pan; }, get frames() { return frames; } };

@@ -88,5 +88,5 @@ export default {
   hs2: "Tok, tok: munculkan tubuh dan jubahnya.",
   hs3: "Ukir wajahnya. Terlalu banyak ketukan membuatnya sedikit miring.",
   s3: "Ke wajah",
-  hBody: "Bengkel: ketuk di luar garis tinta untuk membentuk patung, lalu munculkan tubuh, tangan, dan jubah, terakhir wajah. Makin dekat permukaan, makin tinggi bunyinya. Jika terus diketuk di tempat yang bunyinya tinggi, kayu sedikit penyok atau miring, dan tetap begitu. Kamu bisa berhenti dan melanjutkan nanti.",
+  hBody: "Ketuk di luar garis tinta untuk membentuk patung, lalu munculkan tubuh, tangan, dan jubah, terakhir wajah. Makin dekat permukaan, makin tinggi bunyinya. Jika terus diketuk di tempat yang bunyinya tinggi, kayu sedikit penyok atau miring, dan tetap begitu. Kamu bisa berhenti dan melanjutkan nanti.",
 };

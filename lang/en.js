@@ -88,5 +88,5 @@ export default {
   hs2: "Tap, tap: bring out the body and robes.",
   hs3: "Carve the face. Too many taps will warp it a little.",
   s3: "To the face",
-  hBody: "Workshop: tap outside the ink line to make the shape of the statue, then tap out the body, hands and robes, and finally the face. The sound gets higher as you near the surface. Keep tapping where it sounds high and the wood dents or warps a little, and stays that way. You can stop and continue later.",
+  hBody: "Tap outside the ink line to make the shape of the statue, then tap out the body, hands and robes, and finally the face. The sound gets higher as you near the surface. Keep tapping where it sounds high and the wood dents or warps a little, and stays that way. You can stop and continue later.",
 };

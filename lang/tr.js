@@ -88,5 +88,5 @@ export default {
   hs2: "Tık tık vur: gövdeyi ve giysiyi ortaya çıkar.",
   hs3: "Yüzü oy. Fazla vurursan biraz eğrilir.",
   s3: "Yüze geç",
-  hBody: "Atölye: mürekkep çizgisinin dışına vurup heykelin biçimini çıkar, sonra gövdeyi, elleri ve giysiyi, en son yüzü oy. Yüzeye yaklaştıkça ses incelir. Sesin ince olduğu yere vurmayı sürdürürsen ağaç biraz çöker ya da eğrilir ve öyle kalır. Bırakıp sonra devam edebilirsin.",
+  hBody: "Mürekkep çizgisinin dışına vurup heykelin biçimini çıkar, sonra gövdeyi, elleri ve giysiyi, en son yüzü oy. Yüzeye yaklaştıkça ses incelir. Sesin ince olduğu yere vurmayı sürdürürsen ağaç biraz çöker ya da eğrilir ve öyle kalır. Bırakıp sonra devam edebilirsin.",
 };
